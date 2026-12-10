@@ -1,0 +1,4 @@
+model,params_M,train_hours_20ep,mask_mAP50,mask_mAP50-95,box_mAP50,gpu_ms_per_img,scratch,dent,tear,puncture,missing_part,glass_broken,lamp_broken
+yolov8s-seg,11.8,0.595,0.358,0.193,0.391,11.022,0.200,0.209,0.206,0.360,0.572,0.705,0.254
+yolo11s-seg,10.1,0.607,0.357,0.195,0.390,11.351,0.206,0.170,0.225,0.377,0.557,0.703,0.262
+yolo26s-seg,11.4,0.846,0.392,0.216,0.430,12.149,0.247,0.219,0.252,0.378,0.587,0.712,0.352
