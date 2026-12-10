@@ -24,4 +24,20 @@ jobs:
       - name: Run pre-commit hooks on all files
         uses: pre-commit/action@v3.0.1
 
+  ml-tests:
+    name: ML data pipeline tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install test dependencies
+        run: pip install pytest pyyaml pillow
+
+      - name: Run tests
+        run: pytest ml/tests -v
+
   # Backend tests, frontend build and Docker build jobs are added in Phases 2 and 3.
