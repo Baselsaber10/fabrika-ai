@@ -3,13 +3,15 @@
 Steps:
   1. Read both VehiDE annotation files and merge their 13,945 images.
   2. Drop images whose short side is below --min-side pixels.
-  3. Drop images with an EXIF rotation tag (their polygons may not match the
+  3. Drop corrupt image files (truncated or broken JPEG streams), found by
+     fully decoding every image. Skip this with --skip-verify.
+  4. Drop images with an EXIF rotation tag (their polygons may not match the
      rotated pixels that OpenCV and Ultralytics load); the count is reported.
-  4. Re-split by capture group (the date_time prefix of the file name), so photos
+  5. Re-split by capture group (the date_time prefix of the file name), so photos
      of the same car never land in two splits. VehiDE's own split puts 18% of
      val images in the same group as a train image.
-  5. Convert polygons to YOLO-seg labels with the classes in class_mapping.yaml.
-  6. Write images (as symlinks), labels, data.yaml and a split manifest.
+  6. Convert polygons to YOLO-seg labels with the classes in class_mapping.yaml.
+  7. Write images (as symlinks), labels, data.yaml and a split manifest.
 
 Usage on Kaggle:
     python ml/scripts/prepare_vehide.py \
@@ -52,6 +54,7 @@ class Record:
     width: int = 0
     height: int = 0
     orientation: int = 1
+    corrupt: bool = False
     split: str = ""
     labels: list[str] = field(default_factory=list)
 
@@ -133,10 +136,16 @@ def load_records(data_dir: Path) -> list[Record]:
     return records
 
 
-def read_image_info(record: Record) -> None:
-    with Image.open(record.path) as im:
-        record.width, record.height = im.size
-        record.orientation = im.getexif().get(EXIF_ORIENTATION_TAG, 1)
+def read_image_info(record: Record, verify: bool = True) -> None:
+    """Read size and EXIF orientation; with verify, decode all pixels to catch corrupt files."""
+    try:
+        with Image.open(record.path) as im:
+            record.width, record.height = im.size
+            record.orientation = im.getexif().get(EXIF_ORIENTATION_TAG, 1)
+            if verify:
+                im.load()  # raises OSError on truncated or broken JPEG data
+    except (OSError, SyntaxError):
+        record.corrupt = True
 
 
 def main() -> None:
@@ -153,6 +162,11 @@ def main() -> None:
     parser.add_argument("--test-frac", type=float, default=0.1)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--workers", type=int, default=32)
+    parser.add_argument(
+        "--skip-verify",
+        action="store_true",
+        help="skip full decoding (faster, misses corrupt files)",
+    )
     args = parser.parse_args()
 
     names, source_to_id = load_class_map(args.mapping)
@@ -160,12 +174,16 @@ def main() -> None:
     print(f"Loaded {len(records):,} annotated images")
 
     with ThreadPoolExecutor(max_workers=args.workers) as pool:  # I/O bound
-        list(pool.map(read_image_info, records))
+        list(
+            pool.map(lambda r: read_image_info(r, verify=not args.skip_verify), records)
+        )
 
     dropped: Counter[str] = Counter()
     kept: list[Record] = []
     for r in records:
-        if min(r.width, r.height) < args.min_side:
+        if r.corrupt:
+            dropped["corrupt image file"] += 1
+        elif min(r.width, r.height) < args.min_side:
             dropped["short side < min-side"] += 1
         elif r.orientation in ROTATED_ORIENTATIONS:
             dropped["EXIF rotation tag"] += 1

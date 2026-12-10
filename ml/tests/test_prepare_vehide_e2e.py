@@ -47,6 +47,14 @@ def build_fake_vehide(root: Path) -> None:
         "name": "02022020_000002image1.jpg",
         "regions": [TRIANGLE],
     }
+    # A truncated JPEG, like the ones Ultralytics found in VehiDE: must be dropped.
+    broken = root / "image/image/02022020_000003image1.jpg"
+    make_image(broken, (800, 600))
+    broken.write_bytes(broken.read_bytes()[:-200])
+    train["02022020_000003image1.jpg"] = {
+        "name": "02022020_000003image1.jpg",
+        "regions": [TRIANGLE],
+    }
     (root / "0Train_via_annos.json").write_text(json.dumps(train))
     (root / "0Val_via_annos.json").write_text(json.dumps(val))
 
@@ -70,13 +78,14 @@ def test_end_to_end(tmp_path):
     assert result.returncode == 0, result.stderr
     assert "short side < min-side: 1" in result.stdout
     assert "EXIF rotation tag: 1" in result.stdout
+    assert "corrupt image file: 1" in result.stdout
 
     data = yaml.safe_load((out_dir / "data.yaml").read_text())
     assert data["names"][0] == "scratch"
 
     with open(out_dir / "split_manifest.csv") as f:
         rows = list(csv.DictReader(f))
-    assert len(rows) == 80  # 82 images minus the 2 dropped
+    assert len(rows) == 80  # 83 images minus the 3 dropped
     splits_per_group: dict[str, set[str]] = {}
     for row in rows:
         splits_per_group.setdefault(row["group"], set()).add(row["split"])
