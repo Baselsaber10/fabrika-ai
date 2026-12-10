@@ -35,7 +35,7 @@ jobs:
           python-version: "3.11"
 
       - name: Install test dependencies
-        run: pip install pytest pyyaml pillow
+        run: pip install pytest pyyaml pillow numpy
 
       - name: Run tests
         run: pytest ml/tests -v
