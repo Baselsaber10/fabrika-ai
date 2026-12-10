@@ -1,0 +1,35 @@
+# Unified damage classes used by Fabrika AI, and how each source's labels map onto them.
+# DRAFT: the VehiDE label names below must be confirmed in the Phase 1 data exploration
+# (open the VIA JSON and list every region attribute value) before training.
+
+unified_classes:
+  - scratch        # line through the clear coat or paint
+  - paint_damage   # chipped, flaking or scraped paint
+  - dent           # panel deformation
+  - crack          # crack or tear, mostly in plastic bumpers
+  - broken_part    # broken or punctured part
+  - missing_part   # part missing or detached
+  - glass_broken   # windshield or window damage (always "do not drive")
+  - lamp_broken    # headlight or taillight damage
+  - corrosion      # rust (supplementary data only)
+
+sources:
+  vehide:          # expected Vietnamese label names, to verify
+    rach: scratch
+    tray_son: paint_damage
+    mop_lom: dent
+    thung: broken_part
+    mat_bo_phan: missing_part
+    vo_kinh: glass_broken
+    be_den: lamp_broken
+
+  roboflow_car_segmentation:
+    Scratch: scratch
+    Paint chip: paint_damage
+    Flaking: paint_damage
+    Dent: dent
+    Cracked: crack
+    Broken part: broken_part
+    Missing part: missing_part
+    Corrosion: corrosion
+    ca: null       # mislabelled class, dropped
