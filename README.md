@@ -1,6 +1,8 @@
 # Fabrika AI
 
-> **عربيتك لسه فابريكا؟** · Is your car still factory-original?
+> **Is your car still factory-original?**
+>
+> *Fabrika* is what Egyptian drivers call a car that still wears its original factory paint.
 
 Fabrika AI is a mobile-first web app that inspects car body damage from a single phone photo. It finds each defect, measures how big it is relative to the car, asks a couple of quick questions the photo can't answer, and recommends the repair method that **preserves the factory paint** — from DIY polishing to paintless dent repair to a body shop.
 
