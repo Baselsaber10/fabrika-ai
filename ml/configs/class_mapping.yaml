@@ -1,35 +1,37 @@
 # Unified damage classes used by Fabrika AI, and how each source's labels map onto them.
-# DRAFT: the VehiDE label names below must be confirmed in the Phase 1 data exploration
-# (open the VIA JSON and list every region attribute value) before training.
+#
+# VehiDE labels confirmed in notebook 01_eda_vehide (2026-12-10):
+# 7 classes, 36,081 polygons over 13,945 images (11,621 train / 2,324 val),
+# no empty images, no degenerate polygons.
+# Meanings follow the VehiDE paper's categories; the Vietnamese words are given for reference.
 
 unified_classes:
-  - scratch        # line through the clear coat or paint
-  - paint_damage   # chipped, flaking or scraped paint
+  - scratch        # surface scratch or scuffed paint
   - dent           # panel deformation
-  - crack          # crack or tear, mostly in plastic bumpers
-  - broken_part    # broken or punctured part
+  - tear           # torn or cracked panel, mostly plastic bumpers
+  - puncture       # hole through a panel
   - missing_part   # part missing or detached
   - glass_broken   # windshield or window damage (always "do not drive")
   - lamp_broken    # headlight or taillight damage
-  - corrosion      # rust (supplementary data only)
+  - corrosion      # rust (supplementary data only, not in VehiDE)
 
 sources:
-  vehide:          # expected Vietnamese label names, to verify
-    rach: scratch
-    tray_son: paint_damage
-    mop_lom: dent
-    thung: broken_part
-    mat_bo_phan: missing_part
-    vo_kinh: glass_broken
-    be_den: lamp_broken
+  vehide:                      # instances: train / val
+    tray_son: scratch          # "trầy sơn" scratched paint   12,267 / 2,380
+    mop_lom: dent              # "móp lõm"  dent               4,709 /   972
+    rach: tear                 # "rách"     torn               4,546 /   963
+    mat_bo_phan: missing_part  # "mất bộ phận" lost part        2,370 /   448
+    be_den: lamp_broken        # "bể đèn"   broken light       2,324 /   458
+    thung: puncture            # "thủng"    punctured          2,006 /   417
+    vo_kinh: glass_broken      # "vỡ kính"  broken glass       1,824 /   397
 
-  roboflow_car_segmentation:
+  roboflow_car_segmentation:   # supplementary, used only for corrosion
     Scratch: scratch
-    Paint chip: paint_damage
-    Flaking: paint_damage
+    Paint chip: scratch
+    Flaking: scratch
     Dent: dent
-    Cracked: crack
-    Broken part: broken_part
+    Cracked: tear
+    Broken part: puncture
     Missing part: missing_part
     Corrosion: corrosion
-    ca: null       # mislabelled class, dropped
+    ca: null                   # mislabelled class, dropped
