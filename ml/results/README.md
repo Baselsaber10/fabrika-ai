@@ -11,6 +11,8 @@ The test split stays untouched until the final model is chosen.
 | `product_eval_val.csv` | `evaluate_product.py` on the 640 px model: for each class, the lowest confidence reaching 0.80 precision (IoU 0.3, repair-family level) and the recall at that confidence under every criterion |
 | `joint_vehide_hitl_640_val.csv` | YOLO26s-seg, 9 classes, VehiDE + Humans in the Loop train splits (11,524 images), 60 epochs, 640 px, batch 16, seed 0, 5.3 h on one Tesla T4. Evaluated on each source's val split separately ([ADR 0004](../../docs/adr/0004-add-humans-in-the-loop-data.md)) |
 | `joint_product_eval_val.csv` | `evaluate_product.py` on the joint model, per source |
+| `hitl_only_val.csv` | YOLO26s-seg trained on Humans in the Loop alone (649 images), 100 epochs, AdamW (auto), at 640 px (batch 16) and 1024 px (batch 8) |
+| `hitl_only_region_eval_val.csv` | Region-level evaluation of the two Humans in the Loop models: per repair family, the lowest confidence reaching 0.80 region precision and the region recall there |
 
 Precision and recall are at the confidence that maximises F1, as reported by Ultralytics.
 
@@ -64,3 +66,18 @@ The Humans in the Loop error grids explain much of the low score. Annotators out
 On VehiDE the opposite happens: many scratch false alarms are tight outlines of real scratches inside a wide label region, or unlabelled scratches.
 
 For the product, a damaged area found is what counts, not the number of marks. `evaluate_product.py` now also reports region-level precision and recall per repair family: marks of one family within a few pixels are merged into one area, and an area is found when any prediction of the same family touches it.
+
+## Humans in the Loop alone: 640 vs 1024 px
+
+| Mask AP50 on Humans in the Loop val | Joint model | Alone, 640 px | Alone, 1024 px |
+| --- | --- | --- | --- |
+| all | 0.163 | 0.171 | 0.168 |
+| scratch | 0.055 | 0.075 | 0.054 |
+| paint damage | 0.039 | 0.017 | 0.018 |
+| dent | 0.177 | 0.160 | 0.163 |
+
+Training on this source alone barely changes the result, so neither its small share of the joint training set nor the different scratch style of VehiDE is the main cause. Training at 1024 px changes nothing either; most of these photos are about 800 x 600 px, so 1024 px only upscales them.
+
+At region level, with 0.80 precision, the models find 44 to 53% of dented areas and 60 to 66% of areas with structural damage, but only 13 to 19% of paint-damage areas. The missed-scratch grid shows no prediction at all near most missed marks, many of which are barely visible at this resolution, and overlapping, fragmented outlines on scuffed panels.
+
+Conclusion: with the open data available, the instance model will not find light paint damage reliably, at any of the measured scales or data mixes. This confirms the product design in [ADR 0004](../../docs/adr/0004-add-humans-in-the-loop-data.md): severe damage is reported automatically, dents and scratches are shown as suggestions, and the user marks missed damage by tapping it (segmented with SAM). A dedicated paint-damage model (semantic segmentation on full-resolution tiles, which suits fragmented labels) is a candidate for a later version.

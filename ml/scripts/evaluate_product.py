@@ -234,6 +234,11 @@ def region_counts(
         for m, g in zip(gt_masks, gt_groups):
             if group in ("any", g):
                 gt_union |= m
+        has_preds = any(group in ("any", g) for g in pred_groups)
+        if not gt_union.any() and not has_preds:
+            for t in THRESHOLDS:  # nothing of this group in the image
+                counts[(group, t)] = [0, 0, 0, 0]
+            continue
         if radius:
             gt_union = ndimage.binary_dilation(gt_union, iterations=radius)
         gt_labels, n_gt = ndimage.label(gt_union)

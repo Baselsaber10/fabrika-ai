@@ -1,0 +1,11 @@
+imgsz,family,label_regions,conf,precision,recall,target_reached
+640,paint,229,0.30,0.88,0.192,yes
+640,panel,112,0.30,0.82,0.438,yes
+640,structural,132,0.25,0.82,0.659,yes
+640,corrosion,22,0.50,1.00,0.045,yes
+640,any,230,0.25,0.82,0.587,yes
+1024,paint,229,0.55,0.81,0.127,yes
+1024,panel,112,0.20,0.83,0.527,yes
+1024,structural,132,0.20,0.81,0.598,yes
+1024,corrosion,22,0.40,0.83,0.182,yes
+1024,any,230,0.25,0.80,0.587,yes

@@ -1,0 +1,15 @@
+imgsz,class,mask_AP50
+640,scratch,0.075
+640,paint_damage,0.017
+640,dent,0.160
+640,tear,0.299
+640,missing_part,0.386
+640,corrosion,0.088
+640,all,0.171
+1024,scratch,0.054
+1024,paint_damage,0.018
+1024,dent,0.163
+1024,tear,0.271
+1024,missing_part,0.368
+1024,corrosion,0.133
+1024,all,0.168
