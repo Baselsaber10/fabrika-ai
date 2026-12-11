@@ -104,9 +104,9 @@ def test_end_to_end_merge(tmp_path):
     assert result.returncode == 0, result.stderr
     assert "Duplicates dropped: 1" in result.stdout
     assert "a/train/a2.png -> b/test/b2.png" in result.stdout
-    assert (out / "duplicates.csv").read_text().splitlines()[
-        1
-    ] == "a/train/a2.png,b/test/b2.png"
+    dup = (out / "duplicates.csv").read_text().splitlines()[1].split(",")
+    assert dup[:2] == ["a/train/a2.png", "b/test/b2.png"]
+    assert Path(dup[2]).exists() and Path(dup[3]).exists()
 
     data = yaml.safe_load((out / "data.yaml").read_text())
     assert list(data["names"].values()) == [

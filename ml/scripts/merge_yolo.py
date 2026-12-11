@@ -179,14 +179,14 @@ def main() -> None:
         )
 
     kept_by_hash = {it["hash"]: it for it in kept}
-    rows = ["dropped,kept"]
+    rows = ["dropped,kept,dropped_path,kept_path"]
     print(f"\nDuplicates dropped: {len(dropped):,} (dropped -> kept)")
     for item in dropped:
         partner = kept_by_hash[item["hash"]]
         pair = [
             f"{it['source']}/{it['split']}/{it['image'].name}" for it in (item, partner)
         ]
-        rows.append(",".join(pair))
+        rows.append(",".join(pair + [str(item["image"]), str(partner["image"])]))
         print(f"  {pair[0]} -> {pair[1]}")
     (out / "duplicates.csv").write_text("\n".join(rows) + "\n")
     counts = Counter((it["source"], it["split"]) for it in kept)
