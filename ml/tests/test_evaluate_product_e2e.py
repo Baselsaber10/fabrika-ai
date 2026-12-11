@@ -122,3 +122,6 @@ def test_end_to_end_with_stub_model(tmp_path):
     assert thresholds["classes"]["dent"]["reliable"] is True
     assert (out_dir / "errors" / "scratch_false_alarms.jpg").exists()
     assert (out_dir / "errors" / "tear_missed.jpg").exists()
+    assert "Region level" in result.stdout
+    region = yaml.safe_load((out_dir / "region_thresholds.yaml").read_text())
+    assert set(region["families"]) >= {"paint", "panel", "structural", "any"}

@@ -15,6 +15,7 @@ from evaluate_product import (  # noqa: E402
     label_path_for,
     list_split,
     overlap_matrices,
+    region_counts,
     polygon_to_mask,
     sweep,
 )
@@ -116,3 +117,32 @@ def test_label_path_follows_the_ultralytics_convention():
     assert label_path_for("/d/merged/images/val/x.png") == Path(
         "/d/merged/labels/val/x.txt"
     )
+
+
+def test_region_counts_merge_fragments_and_respect_thresholds():
+    shape = (40, 60)
+
+    def box(y0, y1, x0, x1):
+        m = np.zeros(shape, dtype=bool)
+        m[y0:y1, x0:x1] = True
+        return m
+
+    # Two scratch fragments 3 px apart form one damaged area; a dent sits far away.
+    gts = [box(5, 8, 5, 15), box(11, 14, 5, 15), box(30, 35, 45, 55)]
+    gt_groups = ["paint", "paint", "panel"]
+    # A confident prediction on one fragment, and a weak one on empty paint.
+    preds = [box(5, 8, 6, 12), box(30, 35, 5, 10)]
+    pred_groups = ["paint", "paint"]
+    scores = [0.9, 0.3]
+    counts = region_counts(
+        gts, gt_groups, preds, pred_groups, scores, ["paint", "panel", "any"], 2, shape
+    )
+    assert counts[("paint", 0.5)] == [1, 1, 1, 1]  # one area, found, no false alarm
+    assert counts[("paint", 0.25)] == [1, 1, 2, 1]  # the weak prediction is false
+    assert counts[("panel", 0.5)] == [1, 0, 0, 0]  # the dent is missed
+    assert counts[("any", 0.5)] == [2, 1, 1, 1]
+
+    no_merge = region_counts(
+        gts, gt_groups, preds, pred_groups, scores, ["paint"], 0, shape
+    )
+    assert no_merge[("paint", 0.5)] == [2, 1, 1, 1]  # fragments stay separate

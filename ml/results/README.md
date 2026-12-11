@@ -56,3 +56,11 @@ On the Humans in the Loop val split (81 images, 962 instances), the model barely
 Next experiment: train on Humans in the Loop alone at 640 and 1024 px. A single-source model removes causes 1 and 3; comparing the two sizes isolates cause 2.
 
 The merge dropped 22 VehiDE training images whose perceptual hash matched another image. All dropped copies were in train, so each had a match in a val or test split (or a second train copy). They are checked by eye before the next run.
+
+### What the error grids show
+
+The Humans in the Loop error grids explain much of the low score. Annotators outlined every small mark on a scuffed panel as its own polygon, so one damaged area holds many tiny labels, often only a few pixels wide at 640 px. The model draws one outline over the damaged area, which matches none of the small polygons, and per-instance metrics count every fragment as missed. All 4 scratch false alarms on this source are real scratches inside or next to labelled damage.
+
+On VehiDE the opposite happens: many scratch false alarms are tight outlines of real scratches inside a wide label region, or unlabelled scratches.
+
+For the product, a damaged area found is what counts, not the number of marks. `evaluate_product.py` now also reports region-level precision and recall per repair family: marks of one family within a few pixels are merged into one area, and an area is found when any prediction of the same family touches it.

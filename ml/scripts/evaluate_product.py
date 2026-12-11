@@ -14,7 +14,13 @@ This script runs the model once on a split at a low confidence, then measures:
   * precision and recall per class at every confidence threshold;
   * a recommended confidence threshold per class, the lowest that reaches the
     target precision;
-  * image grids of missed damage and false alarms for chosen classes.
+  * image grids of missed damage and false alarms for chosen classes;
+  * region-level precision and recall per repair family: labels of one family
+    closer than a few pixels are merged into one damaged area, and so are
+    predictions. An area counts as found if any prediction of the same family
+    touches it. Some datasets outline every small mark of a scuffed panel as
+    its own polygon; the product reports damaged areas, not mark counts, so
+    this is the measure closest to what the user sees.
 
 Usage on Kaggle:
     python ml/scripts/evaluate_product.py \
@@ -34,6 +40,7 @@ from pathlib import Path
 import numpy as np
 import yaml
 from PIL import Image, ImageDraw
+from scipy import ndimage
 
 # Classes whose repair advice is the same share a family, so confusing them
 # does not change what the user is told to do.
@@ -201,6 +208,58 @@ def choose_threshold(rows: list[dict], target_precision: float) -> dict:
     }
 
 
+# ---------------------------------------------------------------- regions
+
+
+def region_counts(
+    gt_masks: list[np.ndarray],
+    gt_groups: list[str],
+    pred_masks: list[np.ndarray],
+    pred_groups: list[str],
+    pred_scores: list[float],
+    groups: list[str],
+    radius: int,
+    shape: tuple[int, int],
+) -> dict[tuple[str, float], list[int]]:
+    """Region-level outcomes for one image.
+
+    Masks of one group (a repair family, or "any") closer than about 2 * radius
+    pixels are merged into one region. Returns, for every group and threshold,
+    [label regions, label regions found, predicted regions, predicted regions
+    that touch a label region].
+    """
+    counts: dict[tuple[str, float], list[int]] = {}
+    for group in groups:
+        gt_union = np.zeros(shape, dtype=bool)
+        for m, g in zip(gt_masks, gt_groups):
+            if group in ("any", g):
+                gt_union |= m
+        if radius:
+            gt_union = ndimage.binary_dilation(gt_union, iterations=radius)
+        gt_labels, n_gt = ndimage.label(gt_union)
+
+        members = [
+            (m, s)
+            for m, g, s in zip(pred_masks, pred_groups, pred_scores)
+            if group in ("any", g)
+        ]
+        for t in THRESHOLDS:
+            pred_union = np.zeros(shape, dtype=bool)
+            for m, s in members:
+                if s >= t:
+                    pred_union |= m
+            if not pred_union.any():
+                counts[(group, t)] = [n_gt, 0, 0, 0]
+                continue
+            if radius:
+                pred_union = ndimage.binary_dilation(pred_union, iterations=radius)
+            pred_labels, n_pred = ndimage.label(pred_union)
+            found = len(set(np.unique(gt_labels[pred_union])) - {0})
+            true = len(set(np.unique(pred_labels[gt_union])) - {0})
+            counts[(group, t)] = [n_gt, found, n_pred, true]
+    return counts
+
+
 # ---------------------------------------------------------------- data
 
 
@@ -288,6 +347,12 @@ def main() -> None:
     )
     parser.add_argument("--target-precision", type=float, default=0.8)
     parser.add_argument(
+        "--region-px",
+        type=int,
+        default=6,
+        help="dilation in pixels (at --eval-size) that merges nearby marks into one region",
+    )
+    parser.add_argument(
         "--select-on", default="iou30/family", help="criterion/level for thresholds"
     )
     parser.add_argument("--vis-classes", nargs="*", default=["scratch", "dent"])
@@ -308,6 +373,8 @@ def main() -> None:
     keys = [f"{c}/{lv}" for c in CRITERIA for lv in LEVELS]
     records = Records(pred_tp={k: [] for k in keys}, gt_score={k: [] for k in keys})
     per_image = []  # polygons kept for the error grids
+    groups = sorted({FAMILIES[n] for n in names}) + ["any"]
+    region_totals = {(g, t): [0, 0, 0, 0] for g in groups for t in THRESHOLDS}
 
     for start in range(0, len(image_paths), 16):
         batch = image_paths[start : start + 16]
@@ -345,6 +412,18 @@ def main() -> None:
                     tp, gs = greedy_match(scores, p_cls, g_cls, matrices[kind], thr, lv)
                     records.pred_tp[f"{crit}/{lv}"].extend(tp)
                     records.gt_score[f"{crit}/{lv}"].extend(gs)
+            image_regions = region_counts(
+                gt_masks,
+                [FAMILIES[c] for c in g_cls],
+                pred_masks,
+                [FAMILIES[c] for c in p_cls],
+                scores,
+                groups,
+                args.region_px,
+                (sh, sw),
+            )
+            for k, v in image_regions.items():
+                region_totals[k] = [a + b for a, b in zip(region_totals[k], v)]
             records.pred_cls.extend(p_cls)
             records.pred_score.extend(scores)
             records.gt_cls.extend(g_cls)
@@ -395,6 +474,57 @@ def main() -> None:
             line += f"{match[0]['recall']:>20.3f}" if match else f"{'-':>20}"
         flag = "" if chosen[cls]["reliable"] else "  (target not reached)"
         print(line + flag)
+
+    # Region level: one threshold per repair family.
+    region_rows = []
+    for (group, t), (n_gt, found, n_pred, true) in region_totals.items():
+        region_rows.append(
+            {
+                "group": group,
+                "conf": t,
+                "label_regions": n_gt,
+                "found": found,
+                "pred_regions": n_pred,
+                "true": true,
+                "precision": true / n_pred if n_pred else float("nan"),
+                "recall": found / n_gt if n_gt else float("nan"),
+            }
+        )
+    with open(args.out_dir / "region_precision_recall.csv", "w", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=list(region_rows[0]))
+        writer.writeheader()
+        writer.writerows(region_rows)
+    print(
+        f"\nRegion level (marks within ~{2 * args.region_px} px merged), "
+        f"target precision {args.target_precision}:"
+    )
+    print(f"{'family':<12}{'regions':>9}{'conf':>7}{'prec':>7}{'recall':>8}")
+    region_chosen = {}
+    for group in groups:
+        rows = [
+            {**r, "tp": r["true"], "fp": r["pred_regions"] - r["true"]}
+            for r in region_rows
+            if r["group"] == group
+        ]
+        c = choose_threshold(rows, args.target_precision)
+        region_chosen[group] = c
+        flag = "" if c["reliable"] else "  (target not reached)"
+        print(
+            f"{group:<12}{rows[0]['label_regions']:>9}"
+            f"{c['conf'] if c['conf'] is not None else '-':>7}"
+            f"{c['precision'] or 0:>7.2f}{c['recall'] or 0:>8.3f}{flag}"
+        )
+    (args.out_dir / "region_thresholds.yaml").write_text(
+        yaml.safe_dump(
+            {
+                "region_px": args.region_px,
+                "eval_size": args.eval_size,
+                "target_precision": args.target_precision,
+                "families": region_chosen,
+            },
+            sort_keys=False,
+        )
+    )
 
     # Error grids: missed labels and false alarms at the chosen threshold.
     rng = random.Random(args.seed)
