@@ -4,16 +4,23 @@
 # 7 classes, 36,081 polygons over 13,945 images (11,621 train / 2,324 val),
 # no empty images, no degenerate polygons.
 # Meanings follow the VehiDE paper's categories; the Vietnamese words are given for reference.
+#
+# Humans in the Loop labels confirmed in notebook 04_extra_data_eda (2026-12-11):
+# 8 classes, 9,084 polygons over 814 images; scratches and paint chips are outlined
+# tightly, unlike VehiDE's region-style scratch labels.
+#
+# The order of unified_classes sets the class ids of merged datasets.
 
 unified_classes:
   - scratch        # surface scratch or scuffed paint
+  - paint_damage   # chipped or flaking paint
   - dent           # panel deformation
-  - tear           # torn or cracked panel, mostly plastic bumpers
+  - tear           # torn, cracked or broken panel, mostly plastic bumpers
   - puncture       # hole through a panel
   - missing_part   # part missing or detached
   - glass_broken   # windshield or window damage (always "do not drive")
   - lamp_broken    # headlight or taillight damage
-  - corrosion      # rust (supplementary data only, not in VehiDE)
+  - corrosion      # rust
 
 sources:
   vehide:                      # instances: train / val
@@ -25,13 +32,15 @@ sources:
     thung: puncture            # "thủng"    punctured          2,006 /   417
     vo_kinh: glass_broken      # "vỡ kính"  broken glass       1,824 /   397
 
-  roboflow_car_segmentation:   # supplementary, used only for corrosion
-    Scratch: scratch
-    Paint chip: scratch
-    Flaking: scratch
-    Dent: dent
-    Cracked: tear
-    Broken part: puncture
-    Missing part: missing_part
-    Corrosion: corrosion
-    ca: null                   # mislabelled class, dropped
+  hitl:                        # Humans in the Loop, CC0; instances in 814 images
+    Scratch: scratch           # 3,242
+    Paint chip: paint_damage   # 1,356
+    Flaking: paint_damage      #   337
+    Dent: dent                 # 1,664
+    Broken part: tear          # 1,500
+    Cracked: tear              #    76
+    Missing part: missing_part #   632
+    Corrosion: corrosion       #   277
+
+# Not used: the Roboflow projects "car damage" (car-segmentation-iq9jj) and
+# "Car Damages Kaggle" are copies of the Humans in the Loop dataset.

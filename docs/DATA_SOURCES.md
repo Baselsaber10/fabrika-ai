@@ -20,12 +20,30 @@ Every source passes the same checks before it is used:
 - **Citation:**
   N. T. Huynh, N. N. D. Tran, A. T. Huynh, V.-D. Hoang, and H. D. Nguyen. *VehiDE Dataset: New dataset for Automatic Vehicle Damage Detection in Car Insurance.* Proceedings of the 15th International Conference on Knowledge and Systems Engineering (KSE), 2023.
 
-## Supplementary (under review)
+### Car Parts and Car Damages — Humans in the Loop
+
+- **Source:** [Humans in the Loop](https://humansintheloop.org/resources/datasets/car-parts-and-car-damages-dataset/); downloaded from the public copy [DrBimmer/car-parts-and-damage-dataset](https://huggingface.co/datasets/DrBimmer/car-parts-and-damage-dataset) on Hugging Face
+- **License:** CC0 1.0 (public domain), as dedicated by Humans in the Loop
+- **Content:** 814 images of whole cars with 9,084 tightly drawn damage polygons in Supervisely format (scratch, paint chip, flaking, dent, broken part, cracked, missing part, corrosion); 441 of them also carry car-part polygons (21 parts)
+- **Use:** adds tightly outlined scratches and the paint-damage and corrosion classes that VehiDE lacks
+- **Note:** in the Hugging Face copy the two folder names are swapped; `prepare_hitl.py` finds the damage folder by its classes
+- **Credit:** annotated by trainees of Beetroot Academy during a Humans in the Loop pilot
+
+## Candidates (under review)
 
 | Dataset | Task | License | Planned use |
 | --- | --- | --- | --- |
-| [car damage — Car Segmentation](https://universe.roboflow.com/car-segmentation-iq9jj/car-damage-haa6l) | Instance segmentation | CC BY 4.0 | Corrosion (rust) class, which VehiDE lacks |
-| [Damaged Cars V2 — ScratchSCN](https://universe.roboflow.com/scratchscn/damaged-cars-v2) | Instance segmentation | CC BY 4.0 | Extra paint-damage examples |
+| [car-damage-segmentation](https://universe.roboflow.com/car-damage-ymlgz/car-damage-segmentation-v07lz) | Instance segmentation, 750 images (scratch, dent) | CC BY 4.0 | More scratches and dents, after a provenance check |
+| [Car-Damage — cardamage](https://universe.roboflow.com/cardamage-fvhwg/car-damage-f7gsv) | Instance segmentation, 908 images (dent, scratch, rust, smash, spot) | CC BY 4.0 | Rust and minor damage, after a provenance check |
+| [Car paint damage detection](https://universe.roboflow.com/vasu-bhatia-q13xa/car-paint-damage-detection-umg7o) | Object detection, 475 images (paint crack, rust, PDR dent) | to check | Boxes converted to masks with SAM |
 | [Carparts-seg — Ultralytics](https://docs.ultralytics.com/datasets/segment/carparts-seg/) | Instance segmentation (23 car parts) | AGPL-3.0 | Car-part model (v2) |
+
+## Excluded
+
+| Dataset | Reason |
+| --- | --- |
+| CarDD and its re-uploads | Research-only license |
+| Roboflow "car damage" (car-segmentation-iq9jj) and "Car Damages Kaggle" | Copies of the Humans in the Loop dataset, which is used from its source |
+| Roboflow "car damage 4 classes" (2,530 images), "Car Damage Detection v1" (13,150 images) | Same six classes as CarDD; likely contain CarDD images |
 
 This list is updated whenever a source is added or dropped.

@@ -39,6 +39,7 @@ from PIL import Image, ImageDraw
 # does not change what the user is told to do.
 FAMILIES = {
     "scratch": "paint",
+    "paint_damage": "paint",
     "dent": "panel",
     "tear": "structural",
     "puncture": "structural",
@@ -219,6 +220,24 @@ def read_labels(
     return labels
 
 
+def list_split(root: Path, spec: str) -> list[str]:
+    """Images of a split given as a folder or as a .txt list of paths (as in data_<source>.yaml)."""
+    target = root / spec
+    if target.suffix == ".txt":
+        return [
+            line.strip() for line in target.read_text().splitlines() if line.strip()
+        ]
+    return sorted(str(p) for p in target.iterdir())
+
+
+def label_path_for(image_path: str) -> Path:
+    """Ultralytics convention: .../images/<split>/x.jpg -> .../labels/<split>/x.txt"""
+    image = Path(image_path)
+    return Path(str(image.parent).replace("/images/", "/labels/")) / (
+        image.stem + ".txt"
+    )
+
+
 def draw_grid(
     tiles: list[Image.Image], columns: int = 4, tile: int = 256
 ) -> Image.Image:
@@ -282,9 +301,7 @@ def main() -> None:
     data = yaml.safe_load(args.data.read_text())
     root = Path(data["path"])
     names = [data["names"][k] for k in sorted(data["names"])]
-    image_dir = root / data[args.split]
-    label_dir = Path(str(image_dir).replace("/images/", "/labels/"))
-    image_paths = sorted(str(p) for p in image_dir.iterdir())
+    image_paths = list_split(root, data[args.split])
     print(f"Evaluating {len(image_paths):,} {args.split} images")
 
     model = YOLO(args.weights)
@@ -306,7 +323,7 @@ def main() -> None:
             scale = args.eval_size / max(h, w)
             sh, sw = round(h * scale), round(w * scale)
 
-            gts = read_labels(label_dir / (Path(path).stem + ".txt"), w, h, names)
+            gts = read_labels(label_path_for(path), w, h, names)
             preds = []
             if r.masks is not None:
                 for poly, c, s in zip(

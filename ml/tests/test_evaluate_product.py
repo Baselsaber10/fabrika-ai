@@ -12,6 +12,8 @@ from evaluate_product import (  # noqa: E402
     choose_threshold,
     compatible,
     greedy_match,
+    label_path_for,
+    list_split,
     overlap_matrices,
     polygon_to_mask,
     sweep,
@@ -96,3 +98,21 @@ def test_choose_threshold_flags_classes_that_never_reach_the_target():
     ]
     chosen = choose_threshold(rows, target_precision=0.8)
     assert chosen["conf"] == 0.6 and not chosen["reliable"]
+
+
+def test_list_split_reads_a_folder_or_a_txt_list(tmp_path):
+    (tmp_path / "images" / "val").mkdir(parents=True)
+    (tmp_path / "images" / "val" / "b.jpg").write_bytes(b"")
+    (tmp_path / "images" / "val" / "a.jpg").write_bytes(b"")
+    (tmp_path / "val_hitl.txt").write_text("/x/images/val/hitl_1.png\n\n")
+    assert [Path(p).name for p in list_split(tmp_path, "images/val")] == [
+        "a.jpg",
+        "b.jpg",
+    ]
+    assert list_split(tmp_path, "val_hitl.txt") == ["/x/images/val/hitl_1.png"]
+
+
+def test_label_path_follows_the_ultralytics_convention():
+    assert label_path_for("/d/merged/images/val/x.png") == Path(
+        "/d/merged/labels/val/x.txt"
+    )
