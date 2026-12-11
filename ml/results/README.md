@@ -7,9 +7,10 @@ The test split stays untouched until the final model is chosen.
 | --- | --- |
 | `screening_2026-12-10.csv` | YOLOv8s / YOLO11s / YOLO26s-seg, half the train split, 20 epochs, 640 px ([ADR 0003](../../docs/adr/0003-yolo26s-seg-damage-model.md)) |
 | `full_yolo26s_640_val.csv` | YOLO26s-seg, full train split (10,897 images), 80 epochs, 640 px, batch 16, seed 42, MuSGD (auto), 6.1 h on one Tesla T4. Mask mAP50-95 0.285, mask mAP50 0.486 |
-
 | `resolution_probe_val.csv` | The 640 px YOLO26s-seg model evaluated at 640, 800 and 1024 px, without retraining. Every class drops at larger sizes; scratches stay flat at 800 px (0.277 vs 0.279 AP50) |
 | `product_eval_val.csv` | `evaluate_product.py` on the 640 px model: for each class, the lowest confidence reaching 0.80 precision (IoU 0.3, repair-family level) and the recall at that confidence under every criterion |
+| `joint_vehide_hitl_640_val.csv` | YOLO26s-seg, 9 classes, VehiDE + Humans in the Loop train splits (11,524 images), 60 epochs, 640 px, batch 16, seed 0, 5.3 h on one Tesla T4. Evaluated on each source's val split separately ([ADR 0004](../../docs/adr/0004-add-humans-in-the-loop-data.md)) |
+| `joint_product_eval_val.csv` | `evaluate_product.py` on the joint model, per source |
 
 Precision and recall are at the confidence that maximises F1, as reported by Ultralytics.
 
@@ -40,3 +41,18 @@ Consequence for the product: automatic detection is trusted for severe damage; s
 A look at the false-alarm grid (16 scratch predictions above 0.70 with no matching scratch label) suggests that about 10 of the 16 are real damage: unlabelled scratches (one sits inside an assessor's marker circle) or damage labelled as a dent or tear. The model does not predict the marker strokes themselves. VehiDE's scratch labels are incomplete in both directions, so the measured scratch precision is likely an underestimate, and scratch performance must also be measured on an external, cleanly labelled test set.
 
 Known limitation: thin scratches rasterised at 640 px can be one pixel wide, so a one-pixel offset lowers IoU. A small dilation tolerance will be added to the matching.
+
+## Joint training with Humans in the Loop
+
+Adding the Humans in the Loop images (649 train images, 5.6% of the training set) left VehiDE unchanged: mask mAP50 0.483 vs 0.486 and scratch AP50 0.286 vs 0.279, after 60 instead of 80 epochs. Scratch recall at 0.80 precision is still 0.11 to 0.14.
+
+On the Humans in the Loop val split (81 images, 962 instances), the model barely works: mask mAP50 0.163, scratch 0.055, paint damage 0.039, corrosion 0.022. The product evaluation shows it misses 340 of 346 scratches and makes only 4 false alarms, so it is not firing on these images rather than drawing the wrong shapes. Candidate causes, to be separated by experiment:
+
+1. **Imbalance**: the source is 5.6% of training images, and its photos (whole cars, small damage) differ from VehiDE's close-ups.
+2. **Scale**: damage in whole-car photos of about 800 x 600 px is small; thin scratches lose detail at 640 px.
+3. **Label style**: VehiDE outlines scratches as wide regions, Humans in the Loop as thin lines, so the two sources teach different shapes for the same class.
+4. **Difficulty**: the labels may be hard to learn at all at this data size.
+
+Next experiment: train on Humans in the Loop alone at 640 and 1024 px. A single-source model removes causes 1 and 3; comparing the two sizes isolates cause 2.
+
+The merge dropped 22 VehiDE training images whose perceptual hash matched another image. All dropped copies were in train, so each had a match in a val or test split (or a second train copy). They are checked by eye before the next run.

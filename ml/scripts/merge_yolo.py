@@ -178,9 +178,17 @@ def main() -> None:
             yaml.safe_dump(source_yaml, sort_keys=False)
         )
 
-    print(f"\nDuplicates dropped: {len(dropped):,}")
+    kept_by_hash = {it["hash"]: it for it in kept}
+    rows = ["dropped,kept"]
+    print(f"\nDuplicates dropped: {len(dropped):,} (dropped -> kept)")
     for item in dropped:
-        print(f"  {item['source']}/{item['split']}/{item['image'].name}")
+        partner = kept_by_hash[item["hash"]]
+        pair = [
+            f"{it['source']}/{it['split']}/{it['image'].name}" for it in (item, partner)
+        ]
+        rows.append(",".join(pair))
+        print(f"  {pair[0]} -> {pair[1]}")
+    (out / "duplicates.csv").write_text("\n".join(rows) + "\n")
     counts = Counter((it["source"], it["split"]) for it in kept)
     print("\nImages per source and split:")
     for source, _, _ in inputs:

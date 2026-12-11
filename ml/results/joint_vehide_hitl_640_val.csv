@@ -1,0 +1,16 @@
+source,class,mask_AP50,mask_AP50-95,precision,recall
+vehide,scratch,0.286,0.117,0.447,0.303
+vehide,dent,0.278,0.109,0.478,0.286
+vehide,tear,0.312,0.151,0.469,0.342
+vehide,puncture,0.535,0.295,0.575,0.543
+vehide,missing_part,0.690,0.479,0.731,0.689
+vehide,glass_broken,0.782,0.577,0.759,0.774
+vehide,lamp_broken,0.496,0.257,0.639,0.503
+vehide,all,0.483,0.283,0.585,0.492
+hitl,scratch,0.055,0.012,0.192,0.118
+hitl,paint_damage,0.039,0.012,0.094,0.028
+hitl,dent,0.177,0.064,0.282,0.233
+hitl,tear,0.310,0.155,0.352,0.385
+hitl,missing_part,0.376,0.188,0.351,0.475
+hitl,corrosion,0.022,0.006,0.099,0.029
+hitl,all,0.163,0.073,0.228,0.211
