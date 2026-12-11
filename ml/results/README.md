@@ -37,4 +37,6 @@ Lenient matching (IoMin 0.5) raises scratch recall only from 0.111 to 0.142, so 
 
 Consequence for the product: automatic detection is trusted for severe damage; scratches and dents are offered as suggestions for the user to confirm, and the user can tap any damage the model missed (segmented with SAM). Repair advice comes from the guided questions in every case.
 
+A look at the false-alarm grid (16 scratch predictions above 0.70 with no matching scratch label) suggests that about 10 of the 16 are real damage: unlabelled scratches (one sits inside an assessor's marker circle) or damage labelled as a dent or tear. The model does not predict the marker strokes themselves. VehiDE's scratch labels are incomplete in both directions, so the measured scratch precision is likely an underestimate, and scratch performance must also be measured on an external, cleanly labelled test set.
+
 Known limitation: thin scratches rasterised at 640 px can be one pixel wide, so a one-pixel offset lowers IoU. A small dilation tolerance will be added to the matching.
