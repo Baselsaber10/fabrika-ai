@@ -100,9 +100,9 @@ Recall at the lowest confidence that reaches 0.80 region precision. Broken glass
 
 The visual check of the 22 images the merge dropped found:
 
-- 20 real copies. 13 are the same file name with a 6-character hex prefix added (`4ef31503012020_092135image313562.jpg` and `03012020_092135image313562.jpg`); others carry unrelated names. 7 of the 20 had their other copy in val or test, a leak the date_time grouping missed because the prefix hid the timestamp. The merge had already removed the training copies, so the joint model never trained on them.
+- 19 copies of one photo. 12 are the same file name with a 6-character hex prefix added (`4ef31503012020_092135image313562.jpg` and `03012020_092135image313562.jpg`); the others carry unrelated names. 7 had their other copy in val or test, a leak the date_time grouping missed because the prefix hid the timestamp. The merge had already removed the training copies, so the joint model never trained on them.
+- 1 pair of different photos of the same car taken 6 s apart (`13012020_112755` and `13012020_112801`), which the grouping put in different groups because their timestamps differ.
 - 2 false matches: different low-texture photos that share a 64-bit dHash.
-- Several pairs are different photos of the same car taken seconds apart, which the grouping should keep together but did not when their timestamps differed.
 
 Fixes in `prepare_vehide.py` and `image_hash.py`:
 
