@@ -8,7 +8,7 @@ from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
-from merge_yolo import choose_duplicates, dhash, remap_label  # noqa: E402
+from merge_yolo import choose_duplicates, remap_label  # noqa: E402
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "merge_yolo.py"
 
@@ -16,18 +16,6 @@ SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "merge_yolo.py"
 def noisy_image(seed: int, size=(320, 240)) -> Image.Image:
     rng = np.random.default_rng(seed)
     return Image.fromarray(rng.integers(0, 255, (size[1], size[0], 3), dtype=np.uint8))
-
-
-def test_dhash_survives_resizing_but_separates_different_images(tmp_path):
-    a, a_small, b = tmp_path / "a.png", tmp_path / "a_small.png", tmp_path / "b.png"
-    img = (
-        noisy_image(1).resize((32, 24)).resize((320, 240))
-    )  # smooth enough to resize stably
-    img.save(a)
-    img.resize((160, 120)).save(a_small)
-    noisy_image(2).resize((32, 24)).resize((320, 240)).save(b)
-    assert dhash(a) == dhash(a_small)
-    assert dhash(a) != dhash(b)
 
 
 def test_remap_label_rewrites_class_ids_by_name():
@@ -41,12 +29,13 @@ def test_remap_label_rewrites_class_ids_by_name():
 
 def test_duplicate_in_train_and_test_keeps_the_test_copy():
     items = [
-        {"hash": 7, "split": "train", "source": "a"},
-        {"hash": 7, "split": "test", "source": "b"},
-        {"hash": 9, "split": "train", "source": "a"},
+        {"split": "train", "source": "a"},
+        {"split": "test", "source": "b"},
+        {"split": "train", "source": "a"},
     ]
-    dropped = choose_duplicates(items)
+    dropped = choose_duplicates(items, [[0, 1]])
     assert dropped == [items[0]]
+    assert items[0]["kept_copy"] is items[1]
 
 
 def make_dataset(root: Path, names: dict, images: dict) -> Path:

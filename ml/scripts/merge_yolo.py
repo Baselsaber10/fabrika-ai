@@ -3,10 +3,10 @@
 Each input keeps its own train/val/test split. Class ids are remapped by name
 to the order of unified_classes in class_mapping.yaml.
 
-Duplicates across inputs are found with a difference hash (dHash) of each image.
-If the same image sits in two splits, the copy in the evaluation split (test,
-then val) is kept and the training copy is dropped, so no image is both trained
-on and evaluated.
+Duplicates across inputs are proposed by a difference hash (dHash) and confirmed
+by comparing small thumbnails (image_hash.py). If the same image sits in two
+splits, the copy in the evaluation split (test, then val) is kept and the
+training copy is dropped, so no image is both trained on and evaluated.
 
 Besides the merged data.yaml, the script writes data_<source>.yaml for every
 input, whose val and test lists hold only that source's images, so each source
@@ -27,24 +27,15 @@ from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+import sys
+
 import yaml
-from PIL import Image
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from image_hash import duplicate_clusters, fingerprint  # noqa: E402
 
 SPLITS = ("train", "val", "test")
 SPLIT_PRIORITY = {"test": 0, "val": 1, "train": 2}  # lower is kept on a duplicate
-
-
-def dhash(path: str | Path, size: int = 8) -> int:
-    """Difference hash: robust to resizing and recompression, cheap to compute."""
-    with Image.open(path) as im:
-        gray = im.convert("L").resize((size + 1, size), Image.BILINEAR)
-    px = gray.tobytes()  # one byte per pixel in mode "L"
-    bits = 0
-    for row in range(size):
-        for col in range(size):
-            left, right = px[row * (size + 1) + col], px[row * (size + 1) + col + 1]
-            bits = (bits << 1) | int(left > right)
-    return bits
 
 
 def remap_label(text: str, old_names: dict[int, str], new_index: dict[str, int]) -> str:
@@ -59,16 +50,17 @@ def remap_label(text: str, old_names: dict[int, str], new_index: dict[str, int])
     return "\n".join(lines) + ("\n" if lines else "")
 
 
-def choose_duplicates(items: list[dict]) -> list[dict]:
-    """Of images sharing a hash, keep the one in the highest-priority split."""
-    by_hash: dict[int, list[dict]] = {}
-    for item in items:
-        by_hash.setdefault(item["hash"], []).append(item)
+def choose_duplicates(items: list[dict], clusters: list[list[int]]) -> list[dict]:
+    """Of each cluster of copies, keep the one in the highest-priority split."""
     dropped = []
-    for group in by_hash.values():
-        if len(group) > 1:
-            group.sort(key=lambda it: (SPLIT_PRIORITY[it["split"]], it["source"]))
-            dropped.extend(group[1:])
+    for cluster in clusters:
+        group = sorted(
+            (items[i] for i in cluster),
+            key=lambda it: (SPLIT_PRIORITY[it["split"]], it["source"]),
+        )
+        for copy in group[1:]:
+            copy["kept_copy"] = group[0]
+        dropped.extend(group[1:])
     return dropped
 
 
@@ -122,10 +114,9 @@ def main() -> None:
     print(f"Read {len(items):,} images from {len(inputs)} datasets")
 
     with ThreadPoolExecutor(max_workers=args.workers) as pool:
-        hashes = list(pool.map(lambda it: dhash(it["image"]), items))
-    for item, h in zip(items, hashes):
-        item["hash"] = h
-    dropped = choose_duplicates(items)
+        prints = list(pool.map(lambda it: fingerprint(it["image"]), items))
+    clusters = duplicate_clusters(prints)
+    dropped = choose_duplicates(items, clusters)
     dropped_ids = {id(it) for it in dropped}
     kept = [it for it in items if id(it) not in dropped_ids]
 
@@ -178,11 +169,10 @@ def main() -> None:
             yaml.safe_dump(source_yaml, sort_keys=False)
         )
 
-    kept_by_hash = {it["hash"]: it for it in kept}
     rows = ["dropped,kept,dropped_path,kept_path"]
     print(f"\nDuplicates dropped: {len(dropped):,} (dropped -> kept)")
     for item in dropped:
-        partner = kept_by_hash[item["hash"]]
+        partner = item["kept_copy"]
         pair = [
             f"{it['source']}/{it['split']}/{it['image'].name}" for it in (item, partner)
         ]

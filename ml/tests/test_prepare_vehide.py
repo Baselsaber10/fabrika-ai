@@ -6,8 +6,10 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
 from prepare_vehide import (  # noqa: E402
-    group_id,
+    capture_time,
     group_split,
+    join_groups,
+    time_groups,
     load_class_map,
     polygon_area,
     to_yolo_line,
@@ -16,13 +18,38 @@ from prepare_vehide import (  # noqa: E402
 MAPPING = Path(__file__).resolve().parents[1] / "configs" / "class_mapping.yaml"
 
 
-def test_group_id_uses_date_time_prefix():
-    assert group_id("01012020_172204image853193.jpg") == "01012020_172204"
-    assert group_id("01012020_172204image891741.jpg") == "01012020_172204"
+def test_capture_time_reads_plain_prefixed_and_chat_app_names():
+    plain = capture_time("03012020_092135image313562.jpg")
+    assert plain[0] == "clock"
+    # Same photo re-uploaded with a hex prefix: same timestamp.
+    assert capture_time("4ef31503012020_092135image313562.jpg") == plain
+    assert capture_time("0ab1f427062020_160717image38119.jpg")[0] == "clock"
+    assert capture_time("z1689166118967_e4b9c70e3e16c6b2.jpg") == (
+        "zalo",
+        1689166118.967,
+    )
+    assert capture_time("2f24d508ba35426b1b24.jpg") is None
 
 
-def test_group_id_falls_back_to_full_name():
-    assert group_id("photo.jpg") == "photo.jpg"
+def test_time_groups_join_photos_minutes_apart_only():
+    names = [
+        "13012020_112755image1.jpg",
+        "13012020_112801image2.jpg",  # 6 s later: same car
+        "13012020_120001image3.jpg",  # 32 min later: another car
+        "4ef31513012020_112803image4.jpg",  # prefixed, 8 s after the first
+        "photo.jpg",
+    ]
+    groups = time_groups(names)
+    assert groups[names[0]] == groups[names[1]] == groups[names[3]]
+    assert groups[names[2]] != groups[names[0]]
+    assert groups["photo.jpg"] == "photo.jpg"
+
+
+def test_join_groups_merges_groups_of_copies():
+    groups = {"a": "g1", "b": "g2", "c": "g3", "d": "g3"}
+    joined = join_groups(groups, [["a", "c"]])
+    assert joined["a"] == joined["c"] == joined["d"]
+    assert joined["b"] == "g2"
 
 
 def test_polygon_area_of_unit_square():

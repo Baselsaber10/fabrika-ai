@@ -7,9 +7,12 @@ Steps:
      fully decoding every image. Skip this with --skip-verify.
   4. Drop images with an EXIF rotation tag (their polygons may not match the
      rotated pixels that OpenCV and Ultralytics load); the count is reported.
-  5. Re-split by capture group (the date_time prefix of the file name), so photos
-     of the same car never land in two splits. VehiDE's own split puts 18% of
-     val images in the same group as a train image.
+  5. Group photos of the same car and re-split by group, so a car never lands in
+     two splits. VehiDE's own split puts 18% of val images in the same group as a
+     train image. A group is a capture session: photos whose file-name timestamps
+     are at most --max-gap-s seconds apart (default 120) (a timestamp may follow a hex prefix, e.g.
+     4ef31503012020_092135...). Copies of the same photo under other names are
+     found by image_hash.py; their groups are joined and one copy is kept.
   6. Convert polygons to YOLO-seg labels with the classes in class_mapping.yaml.
   7. Write images (as symlinks), labels, data.yaml and a split manifest.
 
@@ -27,19 +30,29 @@ import json
 import os
 import random
 import re
+import sys
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
 
+import numpy as np
 import yaml
 from PIL import Image
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from image_hash import duplicate_clusters, fingerprint_image  # noqa: E402
 
 ANNOTATION_FILES = {
     "0Train_via_annos.json": "image",
     "0Val_via_annos.json": "validation",
 }
-GROUP_RE = re.compile(r"^(\d{8}_\d{6})")
+# ddmmyyyy_hhmmss anywhere in the name (lookahead: overlapping candidates)
+CLOCK_RE = re.compile(r"(?=(\d{2})(\d{2})(20\d{2})_(\d{2})(\d{2})(\d{2}))")
+ZALO_RE = re.compile(r"^z(\d{13})_")  # chat-app exports: milliseconds
+MAX_GAP_S = 120  # photos of one car are seconds to a few minutes apart
+EPOCH = datetime(1970, 1, 1)
 EXIF_ORIENTATION_TAG = 274
 ROTATED_ORIENTATIONS = {5, 6, 7, 8}  # 90° or 270° turns
 MIN_POLYGON_AREA = 1.0  # px², below this a polygon is degenerate
@@ -55,14 +68,60 @@ class Record:
     height: int = 0
     orientation: int = 1
     corrupt: bool = False
+    fingerprint: tuple[int, np.ndarray] | None = None
+    duplicate: bool = False
     split: str = ""
     labels: list[str] = field(default_factory=list)
 
 
-def group_id(name: str) -> str:
-    """Photos with the same date_time prefix were taken in the same second: same car."""
-    match = GROUP_RE.match(name)
-    return match.group(1) if match else name
+def capture_time(name: str) -> tuple[str, float] | None:
+    """(naming scheme, seconds) from the file name, or None if it has no timestamp."""
+    for m in CLOCK_RE.finditer(name):
+        d, mo, y, h, mi, sec = map(int, m.groups())
+        try:
+            return "clock", (datetime(y, mo, d, h, mi, sec) - EPOCH).total_seconds()
+        except ValueError:
+            continue  # digits that only look like a date
+    m = ZALO_RE.match(name)
+    if m:
+        return "zalo", int(m.group(1)) / 1000
+    return None
+
+
+def time_groups(names: list[str], max_gap_s: float = MAX_GAP_S) -> dict[str, str]:
+    """Group names whose timestamps are at most max_gap_s from the previous photo."""
+    timed = sorted((t, n) for n in names if (t := capture_time(n)) is not None)
+    groups: dict[str, str] = {}
+    previous: tuple[str, float] | None = None
+    current = ""
+    for (scheme, seconds), name in timed:
+        if (
+            previous is None
+            or scheme != previous[0]
+            or seconds - previous[1] > max_gap_s
+        ):
+            current = f"{scheme}:{name}"
+        groups[name] = current
+        previous = (scheme, seconds)
+    for name in names:
+        groups.setdefault(name, name)  # no timestamp: its own group
+    return groups
+
+
+def join_groups(groups: dict[str, str], clusters: list[list[str]]) -> dict[str, str]:
+    """Merge the groups of names that are copies of one photo (union-find)."""
+    parent: dict[str, str] = {}
+
+    def find(g: str) -> str:
+        while parent.get(g, g) != g:
+            g = parent[g]
+        return g
+
+    for cluster in clusters:
+        roots = sorted({find(groups[n]) for n in cluster})
+        for r in roots[1:]:
+            parent[r] = roots[0]
+    return {name: find(g) for name, g in groups.items()}
 
 
 def polygon_area(xs: list[float], ys: list[float]) -> float:
@@ -132,7 +191,7 @@ def load_records(data_dir: Path) -> list[Record]:
         for name, item in annotations.items():
             if name not in index:
                 raise FileNotFoundError(f"{name} is annotated but has no image file")
-            records.append(Record(name, index[name], group_id(name), item["regions"]))
+            records.append(Record(name, index[name], "", item["regions"]))
     return records
 
 
@@ -144,6 +203,7 @@ def read_image_info(record: Record, verify: bool = True) -> None:
             record.orientation = im.getexif().get(EXIF_ORIENTATION_TAG, 1)
             if verify:
                 im.load()  # raises OSError on truncated or broken JPEG data
+            record.fingerprint = fingerprint_image(im)
     except (OSError, SyntaxError):
         record.corrupt = True
 
@@ -161,6 +221,12 @@ def main() -> None:
     parser.add_argument("--val-frac", type=float, default=0.1)
     parser.add_argument("--test-frac", type=float, default=0.1)
     parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument(
+        "--max-gap-s",
+        type=float,
+        default=MAX_GAP_S,
+        help="photos at most this many seconds apart belong to one capture session",
+    )
     parser.add_argument("--workers", type=int, default=32)
     parser.add_argument(
         "--skip-verify",
@@ -190,7 +256,27 @@ def main() -> None:
         else:
             kept.append(r)
 
+    groups = time_groups([r.name for r in kept], args.max_gap_s)
+    clusters = [
+        sorted(kept[i].name for i in c)
+        for c in duplicate_clusters([r.fingerprint for r in kept])
+    ]
+    groups = join_groups(groups, clusters)
+    copies = {name for cluster in clusters for name in cluster[1:]}
+    for r in kept:
+        r.group = groups[r.name]
+        if r.name in copies:
+            dropped["duplicate image"] += 1
+    kept = [r for r in kept if r.name not in copies]
+
     images_per_group = Counter(r.group for r in kept)
+    largest = images_per_group.most_common(1)[0][1]
+    print(
+        f"Groups: {len(images_per_group):,}, largest {largest} images, "
+        f"copies of one photo found: {len(clusters)}"
+    )
+    if largest > 0.02 * len(kept):
+        print("WARNING: one group holds over 2% of the images; check --max-gap-s")
     assignment = group_split(images_per_group, args.val_frac, args.test_frac, args.seed)
 
     instances: Counter[tuple[str, str]] = Counter()

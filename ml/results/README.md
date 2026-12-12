@@ -11,6 +11,7 @@ The test split stays untouched until the final model is chosen.
 | `product_eval_val.csv` | `evaluate_product.py` on the 640 px model: for each class, the lowest confidence reaching 0.80 precision (IoU 0.3, repair-family level) and the recall at that confidence under every criterion |
 | `joint_vehide_hitl_640_val.csv` | YOLO26s-seg, 9 classes, VehiDE + Humans in the Loop train splits (11,524 images), 60 epochs, 640 px, batch 16, seed 0, 5.3 h on one Tesla T4. Evaluated on each source's val split separately ([ADR 0004](../../docs/adr/0004-add-humans-in-the-loop-data.md)) |
 | `joint_product_eval_val.csv` | `evaluate_product.py` on the joint model, per source |
+| `joint_region_eval_val.csv` | Region-level evaluation of the joint model per source and repair family: the lowest confidence reaching 0.80 region precision and the region recall there |
 | `hitl_only_val.csv` | YOLO26s-seg trained on Humans in the Loop alone (649 images), 100 epochs, AdamW (auto), at 640 px (batch 16) and 1024 px (batch 8) |
 | `hitl_only_region_eval_val.csv` | Region-level evaluation of the two Humans in the Loop models: per repair family, the lowest confidence reaching 0.80 region precision and the region recall there |
 
@@ -81,3 +82,33 @@ Training on this source alone barely changes the result, so neither its small sh
 At region level, with 0.80 precision, the models find 44 to 53% of dented areas and 60 to 66% of areas with structural damage, but only 13 to 19% of paint-damage areas. The missed-scratch grid shows no prediction at all near most missed marks, many of which are barely visible at this resolution, and overlapping, fragmented outlines on scuffed panels.
 
 Conclusion: with the open data available, the instance model will not find light paint damage reliably, at any of the measured scales or data mixes. This confirms the product design in [ADR 0004](../../docs/adr/0004-add-humans-in-the-loop-data.md): severe damage is reported automatically, dents and scratches are shown as suggestions, and the user marks missed damage by tapping it (segmented with SAM). A dedicated paint-damage model (semantic segmentation on full-resolution tiles, which suits fragmented labels) is a candidate for a later version.
+
+## Joint model at region level
+
+| Repair family | VehiDE regions | VehiDE recall | Humans in the Loop recall |
+| --- | --- | --- | --- |
+| glass | 183 | 0.93 | - |
+| lamp | 287 | 0.69 | - |
+| structural (tear, puncture, missing part) | 939 | 0.68 | 0.59 |
+| panel (dent) | 524 | 0.50 | 0.55 |
+| paint (scratch, paint damage) | 1,412 | 0.32 | 0.08 |
+| any damage | 2,348 | 0.76 | 0.62 |
+
+Recall at the lowest confidence that reaches 0.80 region precision. Broken glass, broken lamps and structural damage are found often enough to report automatically; dents are found in about half the cases and paint damage in a third or less, so the app shows those as suggestions and asks the user to mark what it missed.
+
+## Duplicate photos and the VehiDE split
+
+The visual check of the 22 images the merge dropped found:
+
+- 20 real copies. 13 are the same file name with a 6-character hex prefix added (`4ef31503012020_092135image313562.jpg` and `03012020_092135image313562.jpg`); others carry unrelated names. 7 of the 20 had their other copy in val or test, a leak the date_time grouping missed because the prefix hid the timestamp. The merge had already removed the training copies, so the joint model never trained on them.
+- 2 false matches: different low-texture photos that share a 64-bit dHash.
+- Several pairs are different photos of the same car taken seconds apart, which the grouping should keep together but did not when their timestamps differed.
+
+Fixes in `prepare_vehide.py` and `image_hash.py`:
+
+- The timestamp is found anywhere in the name, so prefixed copies join their group; chat-app names (`z<13-digit ms>_...`) are read too.
+- A group is a capture session: photos at most 120 s apart.
+- Copies under any name are detected inside VehiDE, their groups joined and one copy kept.
+- A dHash match counts as a copy only if 32 x 32 grayscale thumbnails also agree, which removes the false matches.
+
+The new split differs from the one all results above were measured on, so the next damage model is trained and evaluated on it, and its numbers replace these.

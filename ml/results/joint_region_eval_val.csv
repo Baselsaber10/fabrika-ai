@@ -1,0 +1,12 @@
+source,family,label_regions,conf,precision,recall,target_reached
+vehide,glass,183,0.05,0.81,0.934,yes
+vehide,structural,939,0.25,0.81,0.684,yes
+vehide,lamp,287,0.25,0.83,0.690,yes
+vehide,panel,524,0.25,0.81,0.498,yes
+vehide,paint,1412,0.55,0.80,0.316,yes
+vehide,any,2348,0.20,0.82,0.759,yes
+hitl,structural,132,0.20,0.81,0.591,yes
+hitl,panel,112,0.15,0.81,0.554,yes
+hitl,paint,229,0.45,0.82,0.079,yes
+hitl,corrosion,22,0.25,1.00,0.045,yes
+hitl,any,230,0.15,0.81,0.617,yes
