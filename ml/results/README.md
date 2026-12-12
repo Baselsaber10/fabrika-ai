@@ -112,3 +112,9 @@ Fixes in `prepare_vehide.py` and `image_hash.py`:
 - A dHash match counts as a copy only if 32 x 32 grayscale thumbnails also agree, which removes the false matches.
 
 The new split differs from the one all results above were measured on, so the next damage model is trained and evaluated on it, and its numbers replace these.
+
+## Damage model v1, first attempt: the optimizer changed silently
+
+Trained on the new VehiDE split (3,236 capture sessions, largest 120 images; 19 copies removed) plus Humans in the Loop, 40 epochs instead of 60 to save time. Region-level recall at 0.80 precision on the VehiDE val split dropped against the joint model: lamp 0.12 (was 0.69), panel 0.31 (0.50), paint 0.22 (0.32), structural 0.56 (0.68); glass held at 0.92.
+
+The cause is not the epoch count alone. With `optimizer="auto"`, Ultralytics picks MuSGD (lr 0.01) when training runs more than 10,000 iterations (counted per nominal batch of 64) and AdamW with a small fitted learning rate otherwise. 60 epochs gave 10,800 iterations and MuSGD; 40 epochs gave 7,200 and AdamW (lr 0.00077). Two things changed at once, so this run is discarded. Training scripts now set the optimizer explicitly: `optimizer="MuSGD", lr0=0.01, momentum=0.9, warmup_bias_lr=0.0`, which is what `auto` chose for the earlier runs.
