@@ -1,0 +1,10 @@
+node_modules/
+.next/
+next-env.d.ts
+*.tsbuildinfo
+.env*
+!.env.example
+.vercel/
+# The 3D car model is licensed for use in the app, not for redistribution:
+# CI downloads it from a private store before the build.
+public/car/

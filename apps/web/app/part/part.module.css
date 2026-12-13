@@ -1,0 +1,6 @@
+.stage { position: relative; height: clamp(300px, 46dvh, 460px); margin-top: 8px; background: #06070a; overflow: hidden; }
+.toast { position: absolute; top: 40%; inset-inline: 0; display: flex; justify-content: center; pointer-events: none; transition: opacity 0.25s; }
+.toast span { font-size: 14px; padding: 8px 14px; border-radius: 12px; background: #2a1408; border: 1px solid var(--accent); color: #f2f4f7; }
+.dot { width: 12px; height: 12px; border-radius: 50%; background: var(--line); flex: none; }
+.on { border-color: var(--accent); }
+.on .dot { background: var(--accent); box-shadow: 0 0 0 4px var(--accent-bg); }

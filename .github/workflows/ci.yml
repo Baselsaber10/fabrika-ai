@@ -141,4 +141,32 @@ jobs:
           done
           exit 1
 
-  # The frontend build job is added in Phase 3.
+  web:
+    name: Web app builds
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/web
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+
+      - name: Install the locked dependencies
+        run: npm ci
+
+      - name: Type-check
+        run: npm run typecheck
+
+      # The 3D car (public/car) is not in git: without it the part picker falls back to the list.
+      - name: Build
+        run: npm run build
+
+      - name: Check dependencies for known vulnerabilities
+        run: npm audit --omit=dev --audit-level=moderate
