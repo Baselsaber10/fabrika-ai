@@ -1,0 +1,20 @@
+# Car parts the user can tap on the diagram (ADR 0005).
+# zone: front parts are cheaper to repair than rear sides (panel beater, 2026-12-11).
+# bolt_on: false for parts welded to the body, which cannot simply be swapped.
+parts:
+  front_bumper:       {zone: front, bolt_on: true}
+  rear_bumper:        {zone: rear,  bolt_on: true}
+  hood:               {zone: front, bolt_on: true}
+  trunk:              {zone: rear,  bolt_on: true}
+  roof:               {zone: roof,  bolt_on: false}
+  front_fender:       {zone: front, bolt_on: true}
+  rear_quarter_panel: {zone: rear,  bolt_on: false}
+  front_door:         {zone: side,  bolt_on: true, door: true}
+  rear_door:          {zone: side,  bolt_on: true, door: true}
+  rocker_panel:       {zone: side,  bolt_on: false}
+  mirror:             {zone: side,  bolt_on: true}
+  headlight:          {zone: front, bolt_on: true}
+  tail_light:         {zone: rear,  bolt_on: true}
+  windshield:         {zone: front, bolt_on: true}
+  rear_window:        {zone: rear,  bolt_on: true}
+  side_window:        {zone: side,  bolt_on: true}

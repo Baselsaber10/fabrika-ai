@@ -1,0 +1,14 @@
+# Repair prices in Egyptian pounds, as [min, max] ranges.
+# Not collected yet: prices come from interviews with at least three panel
+# beaters and a painter (see docs/DESIGN.md). Until then the API returns no
+# cost rather than invented numbers.
+status: not_collected   # set to "collected" once the tables below are filled
+as_of: null             # date the prices were collected
+currency: EGP
+sources: []
+
+# labor[method][zone][size] = [min, max]; size is small, medium or large
+labor: {}
+
+# painting one part, by zone: [min, max]
+paint: {}

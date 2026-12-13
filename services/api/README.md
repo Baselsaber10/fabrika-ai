@@ -1,6 +1,28 @@
-# services/api — FastAPI inference service
+# services/api — Fabrika AI API
 
-- `app/` — HTTP layer: routers, Pydantic schemas, settings, security checks
-- `core/` — domain logic with no FastAPI dependency: preprocessing, quality gate, ONNX models, measurement, rule engine
+FastAPI service that finds car damage in a photo and turns it into a repair plan.
+Stateless: photos are decoded in memory and dropped; metadata (GPS, device, time)
+never leaves the decoder.
 
-Built in **Phase 2**.
+| Endpoint | What it does |
+| --- | --- |
+| `POST /v1/analyze` | Multipart `image` (JPEG, PNG or WebP, up to 10 MB). Returns each damage with its class, repair family, confidence, tier (`auto` or `suggested`), share of the photo, size level and outline |
+| `POST /v1/advise` | JSON: car, the part the user tapped (ADR 0005), the confirmed damages and any answers. Returns inside or outside damage, repair method, alternatives, whether factory paint is kept, the questions still needed, and a cost range once prices are collected |
+| `GET /v1/parts` | The parts the user can pick |
+| `GET /v1/health` | Liveness and model version |
+
+## Layout
+
+- `core/` — no web framework: photo decoding (`image_io.py`), ONNX inference matching Ultralytics' predictor (`segmenter.py`), tiers and sizes (`measure.py`), the repair rule engine (`advisor.py`)
+- `app/` — FastAPI routes, Pydantic schemas (unknown fields rejected), settings from the environment
+- `config/` — data the code reads: thresholds per repair family from the v1 evaluation, parts, prices (empty until collected from panel beaters)
+
+## Run locally
+
+```bash
+pip install -e ".[dev]"
+pytest
+FABRIKA_MODEL_PATH=path/to/damage-v1.onnx uvicorn app.server:app --reload
+```
+
+Settings: `FABRIKA_MODEL_PATH`, `FABRIKA_MAX_UPLOAD_MB` (10), `FABRIKA_ALLOWED_ORIGINS` (comma-separated), `FABRIKA_THREADS` (2).

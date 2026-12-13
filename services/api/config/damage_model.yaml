@@ -1,0 +1,34 @@
+# How the damage model's output is turned into what the app shows.
+# Thresholds come from ml/results/damage_v1_region_eval_val.csv: for each repair
+# family, the lowest confidence at which 80% of the damaged areas the model
+# reports are real (VehiDE val split). Below auto_conf and above suggest_conf a
+# detection is shown as a suggestion for the user to confirm.
+
+model_version: damage-v1 (YOLO26s-seg, 9 classes, 2026-12-12)
+
+families:
+  scratch: paint
+  paint_damage: paint
+  dent: panel
+  tear: structural
+  puncture: structural
+  missing_part: structural
+  glass_broken: glass
+  lamp_broken: lamp
+  corrosion: corrosion
+
+auto_conf:          # null: never reported automatically
+  glass: 0.15
+  structural: 0.35
+  lamp: 0.55
+  panel: 0.40
+  paint: 0.55
+  corrosion: null
+
+suggest_conf: 0.20  # below this a detection is dropped
+
+# Share of the photo covered by the damage, with the whole part in the frame.
+# Uncalibrated first guess; to be set from panel beaters' judgements of real photos.
+size_levels:
+  small: 0.03       # below 3% of the photo
+  medium: 0.12      # 3% to 12%; above: large
