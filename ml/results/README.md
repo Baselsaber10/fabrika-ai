@@ -136,6 +136,6 @@ Same training settings as the joint model (MuSGD, lr 0.01, 60 epochs), on the ca
 | glass broken | 0.782 | 0.809 | 0.729 |
 | lamp broken | 0.496 | 0.448 | 0.337 |
 
-With the same settings, the score on VehiDE fell from 0.483 to 0.427, and val and test now agree (0.427 and 0.418). The likely cause is that the old split kept several photos of one car, taken seconds apart, on both sides of the train/val line, which inflated the old numbers; `check_split_leakage.py` measures how many old val images had such a sibling in train. The published 51.2 for YOLO11-l used VehiDE's original split, which leaks more.
+With the same settings, the score on VehiDE fell from 0.483 to 0.427, and val and test now agree (0.427 and 0.418). The cause is leakage in the old split. Grouping by the exact second put almost every photo in a group of its own, so the photos of one car, taken seconds apart, were spread across train, val and test. `check_split_leakage.py` on the old manifest: 1,153 of 1,364 val images (84.5%) and 1,177 of 1,363 test images (86.4%) share a capture session (photos at most 120 s apart) with training images. A session can occasionally chain two cars shot back to back, so this is an upper bound on same-car leakage, but the size of the drop matches it. The published 51.2 for YOLO11-l used VehiDE's original split, which leaks more.
 
 Region level at 0.80 precision on VehiDE val: glass 0.91, any damage 0.74, structural 0.54, lamp 0.39, panel 0.27, paint 0.27. These are the thresholds and recalls the app starts from.
