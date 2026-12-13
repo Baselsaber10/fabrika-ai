@@ -121,7 +121,12 @@ def test_docs_can_be_turned_off():
     from tests.conftest import fake_segment
 
     c = TestClient(create_app(Settings(enable_docs=False), segment=fake_segment))
-    assert c.get("/docs").status_code == 404
+    r = c.get("/docs")
+    assert r.status_code == 404
+    assert (
+        r.headers["Content-Security-Policy"]
+        == "default-src 'none'; frame-ancestors 'none'"
+    )
     assert c.get("/openapi.json").status_code == 404
 
 

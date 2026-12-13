@@ -78,6 +78,9 @@ def nms(boxes: np.ndarray, scores: np.ndarray, iou_threshold: float) -> list[int
 
 class Segmenter:
     def __init__(self, model_path: str | Path, threads: int = 2):
+        # Recent onnxruntime builds send usage telemetry; photos stay out of it,
+        # but nothing about our users should leave the server.
+        ort.disable_telemetry_events()
         options = ort.SessionOptions()
         options.intra_op_num_threads = threads
         self.session = ort.InferenceSession(

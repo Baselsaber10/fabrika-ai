@@ -105,7 +105,10 @@ def create_app(
                 f"Something went wrong. Reference: {request.state.request_id}",
             )
         response.headers.update(SECURITY_HEADERS)
-        if not request.url.path.startswith(("/docs", "/openapi.json")):
+        docs_page = settings.enable_docs and request.url.path.startswith(
+            ("/docs", "/openapi.json")
+        )
+        if not docs_page:
             response.headers["Content-Security-Policy"] = API_CSP
         if request.url.path.startswith("/v1/"):
             response.headers["Cache-Control"] = "no-store"
