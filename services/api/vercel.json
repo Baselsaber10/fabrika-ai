@@ -1,11 +1,13 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "regions": ["fra1"],
+  "regions": [
+    "fra1"
+  ],
   "functions": {
     "app/server.py": {
       "maxDuration": 30,
       "includeFiles": "{models/**,config/**}",
-      "excludeFiles": "{tests/**,deploy/**,Dockerfile,uv.lock,requirements.lock}"
+      "excludeFiles": "{tests/**,deploy/**,build/**,*.egg-info/**,Dockerfile,.dockerignore,uv.lock,requirements.lock}"
     }
   }
 }
