@@ -27,6 +27,12 @@ FABRIKA_MODEL_PATH=path/to/damage-v1.onnx uvicorn app.server:app --reload
 
 Settings: `FABRIKA_MODEL_PATH`, `FABRIKA_MAX_UPLOAD_MB` (10), `FABRIKA_ALLOWED_ORIGINS` (comma-separated), `FABRIKA_THREADS` (2).
 
+## Deployment
+
+CI builds the container (`Dockerfile`, Python 3.11, versions pinned in `requirements.lock`) and, after the lint, test and image jobs pass on `main`, uploads `services/api` to a private Hugging Face Space with `deploy/push_to_space.py`. The Space builds the image itself and fetches the model from a private model repo, using a read token passed as a Docker build secret, so the token never ends up in an image layer. The container runs as user 1000, with `/docs` off.
+
+GitHub settings: secret `HF_TOKEN` (fine-grained, write access to the Space only) and variable `HF_SPACE_ID` (`owner/name`). Space settings: secret `HF_TOKEN` (fine-grained, read access to the model repo only).
+
 ## Model
 
 The service loads `damage-v1.onnx` (YOLO26s-seg, 9 classes, 41.8 MB, SHA-256 in `config/damage_model.yaml`) and refuses any other file, because the thresholds in that config were tuned for this model. The file is not in git; it is published separately with its model card.

@@ -11,6 +11,11 @@ updates:
       api-minor-and-patch:
         update-types: [minor, patch]
 
+  - package-ecosystem: docker
+    directory: /services/api
+    schedule:
+      interval: weekly
+
   - package-ecosystem: github-actions
     directory: /
     schedule:
