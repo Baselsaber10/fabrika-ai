@@ -170,3 +170,67 @@ jobs:
 
       - name: Check dependencies for known vulnerabilities
         run: npm audit --omit=dev --audit-level=moderate
+
+  deploy-web:
+    name: Deploy web app to Vercel
+    needs: [checks, web]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    concurrency: deploy-web
+    defaults:
+      run:
+        working-directory: apps/web
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ vars.VERCEL_WEB_PROJECT_ID }}
+      HF_TOKEN: ${{ secrets.HF_TOKEN }}
+      WEB_URL: ${{ vars.WEB_URL }}
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check the deploy settings
+        id: ready
+        run: |
+          if [ -n "$VERCEL_TOKEN" ] && [ -n "$HF_TOKEN" ] && [ -n "$VERCEL_PROJECT_ID" ]; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Deploy secrets or variables are not set: skipping"
+          fi
+
+      - uses: actions/setup-python@v7
+        if: steps.ready.outputs.ok == 'true'
+        with:
+          python-version: "3.12"
+
+      - name: Fetch the 3D car and check its checksum
+        if: steps.ready.outputs.ok == 'true'
+        run: |
+          pip install huggingface-hub==2.7.0
+          python deploy/fetch_car.py
+
+      - uses: actions/setup-node@v6
+        if: steps.ready.outputs.ok == 'true'
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+
+      - name: Build and deploy
+        if: steps.ready.outputs.ok == 'true'
+        run: |
+          npm ci
+          npm install --global vercel@69.1.0
+          vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
+          vercel build --prod --token="$VERCEL_TOKEN"
+          vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN"
+
+      - name: Check the deployed site answers
+        if: steps.ready.outputs.ok == 'true' && env.WEB_URL != ''
+        run: |
+          for i in 1 2 3 4 5; do
+            curl --fail --silent --show-error --output /dev/null "$WEB_URL/" && curl --fail --silent --show-error --output /dev/null "$WEB_URL/car/car.gltf.json" && exit 0
+            sleep 10
+          done
+          exit 1
