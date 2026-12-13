@@ -37,6 +37,16 @@ Every route except `/v1/health` requires the `X-API-Key` header (`FABRIKA_API_KE
 
 GitHub settings: secrets `VERCEL_TOKEN` and `HF_TOKEN` (fine-grained, read access to the model repo only); variables `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` and `API_URL`.
 
+Measured on the live API (2026-12-13), from a client in the US, so each request also crossed the Atlantic (about 0.25 s round trip):
+
+| Request | Total time |
+| --- | --- |
+| First request after idle (cold start, model load) | about 3.5 s |
+| `/v1/analyze`, 810 x 1080 photo | 1.3 to 1.6 s |
+| `/v1/analyze`, 12 MP photo (2.4 MB) | 2.9 s |
+
+The deployed API returns the same JSON as a local run on the same photo. A photo above 4.5 MB is refused by Vercel itself with a plain-text `413 FUNCTION_PAYLOAD_TOO_LARGE`, not with the API's JSON error. onnxruntime's usage telemetry is switched off (`ORT_DISABLE_TELEMETRY`).
+
 The `Dockerfile` (Python 3.12, `requirements.lock` exported from `uv.lock`) is built by CI on every push, so the same API can move to any container host.
 
 ## Model
@@ -50,6 +60,6 @@ Its ONNX output matches Ultralytics' own predictor on the same file: the same de
 | 1 | 286 ms |
 | 2 | 175 ms |
 
-Measured on 2 vCPUs, like a free Hugging Face CPU Space; a 12 MP phone photo takes about 216 ms, because the photo is downscaled to 640 px first. On a photo with no car (Ultralytics' bus sample) the model makes one suggestion (missing part, 0.24); suggestions need the user's confirmation, and `suggest_conf` will be tuned on real photos.
+Measured locally on 2 vCPUs; a 12 MP phone photo takes about 216 ms, because the photo is downscaled to 640 px first. On a photo with no car (Ultralytics' bus sample) the model makes one suggestion (missing part, 0.24); suggestions need the user's confirmation, and `suggest_conf` will be tuned on real photos.
 
 Real-model tests: `FABRIKA_TEST_MODEL=/path/to/damage-v1.onnx pytest`.
