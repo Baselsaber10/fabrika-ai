@@ -9,11 +9,13 @@ from __future__ import annotations
 import hashlib
 import logging
 import time
+import uuid
 from dataclasses import asdict
 from typing import Callable
 
 import numpy as np
 from fastapi import FastAPI, File, HTTPException, Request, UploadFile
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
@@ -31,6 +33,17 @@ from core.measure import DamageConfig, to_damages
 from core.segmenter import Detection
 
 log = logging.getLogger("fabrika.api")
+
+SECURITY_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
+    "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+    "Cross-Origin-Resource-Policy": "same-site",
+}
+# The JSON API loads nothing; /docs needs Swagger UI's scripts from a CDN.
+API_CSP = "default-src 'none'; frame-ancestors 'none'"
 SegmentFn = Callable[[np.ndarray], list[Detection]]
 
 
@@ -58,7 +71,36 @@ def create_app(
                 )
         segment = Segmenter(settings.model_path, threads=settings.threads)
 
-    app = FastAPI(title="Fabrika AI", version="0.1.0", docs_url="/docs", redoc_url=None)
+    app = FastAPI(
+        title="Fabrika AI",
+        version="0.1.0",
+        docs_url="/docs" if settings.enable_docs else None,
+        openapi_url="/openapi.json" if settings.enable_docs else None,
+        redoc_url=None,
+    )
+
+    @app.middleware("http")
+    async def request_id_and_headers(request: Request, call_next):
+        request.state.request_id = uuid.uuid4().hex[:12]
+        try:
+            response = await call_next(request)
+        except (
+            Exception
+        ):  # logged here with the reference; the user sees only the reference
+            log.exception("unhandled error, request %s", request.state.request_id)
+            response = error(
+                500,
+                "internal_error",
+                f"Something went wrong. Reference: {request.state.request_id}",
+            )
+        response.headers.update(SECURITY_HEADERS)
+        if not request.url.path.startswith(("/docs", "/openapi.json")):
+            response.headers["Content-Security-Policy"] = API_CSP
+        if request.url.path.startswith("/v1/"):
+            response.headers["Cache-Control"] = "no-store"
+        response.headers["X-Request-ID"] = request.state.request_id
+        return response
+
     if settings.allowed_origins:
         app.add_middleware(
             CORSMiddleware,
@@ -70,6 +112,14 @@ def create_app(
     @app.exception_handler(HTTPException)
     async def http_error(_: Request, exc: HTTPException) -> JSONResponse:
         return error(exc.status_code, "http_error", str(exc.detail))
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_error(_: Request, exc: RequestValidationError) -> JSONResponse:
+        # Field locations and reasons only; the submitted values are never echoed back.
+        fields = [
+            ".".join(str(p) for p in e["loc"] if p != "body") for e in exc.errors()
+        ]
+        return error(422, "invalid_request", "Invalid fields: " + ", ".join(fields))
 
     @app.get("/v1/health", response_model=Health)
     def health() -> Health:

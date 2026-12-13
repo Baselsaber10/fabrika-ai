@@ -1,0 +1,17 @@
+# Weekly pull requests for outdated or vulnerable dependencies. Each one runs
+# the full CI before anyone merges it; nothing is merged automatically.
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: /services/api
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      api-minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

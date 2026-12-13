@@ -66,3 +66,60 @@ def test_advise_rejects_unknown_parts_and_extra_fields(client):
 def test_parts_list(client):
     names = {p["name"] for p in client.get("/v1/parts").json()}
     assert {"front_door", "rear_quarter_panel", "headlight"} <= names
+
+
+def test_security_headers_on_every_response(client):
+    r = client.get("/v1/health")
+    for header in (
+        "X-Content-Type-Options",
+        "X-Frame-Options",
+        "Content-Security-Policy",
+        "Strict-Transport-Security",
+        "Referrer-Policy",
+        "X-Request-ID",
+    ):
+        assert header in r.headers
+    assert r.headers["Cache-Control"] == "no-store"
+
+
+def test_validation_errors_name_fields_but_do_not_echo_input(client):
+    secret = "<script>alert(1)</script>"
+    body = {
+        "car": {"make": secret * 10, "model": "b", "year": 1800},
+        "part": "hood",
+        "damages": [],
+    }
+    r = client.post("/v1/advise", json=body)
+    assert r.status_code == 422
+    assert r.json()["error"]["code"] == "invalid_request"
+    assert "car.year" in r.text and "script" not in r.text
+
+
+def test_unexpected_errors_are_logged_not_shown(caplog):
+    from fastapi.testclient import TestClient
+
+    from app.main import create_app
+    from app.settings import Settings
+
+    def broken(_):
+        raise ValueError("internal detail: /secret/path")
+
+    c = TestClient(
+        create_app(Settings(), segment=broken), raise_server_exceptions=False
+    )
+    r = c.post("/v1/analyze", files={"image": ("car.jpg", photo_bytes(), "image/jpeg")})
+    assert r.status_code == 500
+    assert "secret" not in r.text and "Reference" in r.json()["error"]["message"]
+    assert "internal detail" in caplog.text
+
+
+def test_docs_can_be_turned_off():
+    from fastapi.testclient import TestClient
+
+    from app.main import create_app
+    from app.settings import Settings
+    from tests.conftest import fake_segment
+
+    c = TestClient(create_app(Settings(enable_docs=False), segment=fake_segment))
+    assert c.get("/docs").status_code == 404
+    assert c.get("/openapi.json").status_code == 404

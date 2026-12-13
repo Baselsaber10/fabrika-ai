@@ -59,4 +59,10 @@ jobs:
       - name: Run tests
         run: pytest -v
 
+      - name: Check dependencies for known vulnerabilities
+        run: |
+          pip install pip-audit
+          python -c "import tomllib; print('\n'.join(tomllib.load(open('pyproject.toml', 'rb'))['project']['dependencies']))" > /tmp/requirements.txt
+          pip-audit -r /tmp/requirements.txt
+
   # Frontend build and Docker build jobs are added in Phase 3.
