@@ -119,6 +119,11 @@ jobs:
           pip install huggingface-hub==2.7.0 pyyaml
           python deploy/fetch_model.py
 
+      # vercel build installs the Python dependencies with uv from uv.lock.
+      - name: Install uv
+        if: steps.ready.outputs.ok == 'true'
+        run: pip install uv==0.11.32
+
       - name: Build and deploy
         if: steps.ready.outputs.ok == 'true'
         run: |
