@@ -15,6 +15,7 @@ from core.segmenter import Detection
 @dataclass(frozen=True)
 class DamageConfig:
     model_version: str
+    model_sha256: str | None
     families: dict[str, str]
     auto_conf: dict[str, float | None]
     suggest_conf: float
@@ -26,6 +27,7 @@ class DamageConfig:
         raw = yaml.safe_load(Path(path).read_text())
         return cls(
             model_version=raw["model_version"],
+            model_sha256=raw.get("model_sha256"),
             families=raw["families"],
             auto_conf=raw["auto_conf"],
             suggest_conf=float(raw["suggest_conf"]),

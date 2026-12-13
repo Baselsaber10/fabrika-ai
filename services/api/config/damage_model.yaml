@@ -5,6 +5,8 @@
 # detection is shown as a suggestion for the user to confirm.
 
 model_version: damage-v1 (YOLO26s-seg, 9 classes, 2026-12-12)
+# SHA-256 of the ONNX file this config was tuned for; the API refuses another file.
+model_sha256: 7ff8e6f3d339f4ae2d6434fcf2d3eb6a63cc1cf1743f4768e981b39db6a55bfc
 
 families:
   scratch: paint

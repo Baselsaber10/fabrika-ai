@@ -26,3 +26,18 @@ FABRIKA_MODEL_PATH=path/to/damage-v1.onnx uvicorn app.server:app --reload
 ```
 
 Settings: `FABRIKA_MODEL_PATH`, `FABRIKA_MAX_UPLOAD_MB` (10), `FABRIKA_ALLOWED_ORIGINS` (comma-separated), `FABRIKA_THREADS` (2).
+
+## Model
+
+The service loads `damage-v1.onnx` (YOLO26s-seg, 9 classes, 41.8 MB, SHA-256 in `config/damage_model.yaml`) and refuses any other file, because the thresholds in that config were tuned for this model. The file is not in git; it is published separately with its model card.
+
+Its ONNX output matches Ultralytics' own predictor on the same file: identical classes and scores, mask IoU 0.90 to 0.97.
+
+| CPU threads | Time per photo (810 x 1080) |
+| --- | --- |
+| 1 | 286 ms |
+| 2 | 175 ms |
+
+Measured on 2 vCPUs, like a free Hugging Face CPU Space; a 12 MP phone photo takes about 216 ms, because the photo is downscaled to 640 px first. On a photo with no car (Ultralytics' bus sample) the model makes one suggestion (missing part, 0.24); suggestions need the user's confirmation, and `suggest_conf` will be tuned on real photos.
+
+Real-model tests: `FABRIKA_TEST_MODEL=/path/to/damage-v1.onnx pytest`.

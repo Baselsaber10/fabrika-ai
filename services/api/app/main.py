@@ -6,6 +6,7 @@ Nothing is written to disk or logged except counts and timings.
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import time
 from dataclasses import asdict
@@ -49,6 +50,12 @@ def create_app(
     if segment is None:
         from core.segmenter import Segmenter  # loads onnxruntime only when serving
 
+        if damage_cfg.model_sha256:
+            digest = hashlib.sha256(settings.model_path.read_bytes()).hexdigest()
+            if digest != damage_cfg.model_sha256:
+                raise RuntimeError(
+                    f"{settings.model_path} is not the model damage_model.yaml was tuned for"
+                )
         segment = Segmenter(settings.model_path, threads=settings.threads)
 
     app = FastAPI(title="Fabrika AI", version="0.1.0", docs_url="/docs", redoc_url=None)
