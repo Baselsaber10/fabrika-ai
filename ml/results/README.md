@@ -12,6 +12,8 @@ The test split stays untouched until the final model is chosen.
 | `joint_vehide_hitl_640_val.csv` | YOLO26s-seg, 9 classes, VehiDE + Humans in the Loop train splits (11,524 images), 60 epochs, 640 px, batch 16, seed 0, 5.3 h on one Tesla T4. Evaluated on each source's val split separately ([ADR 0004](../../docs/adr/0004-add-humans-in-the-loop-data.md)) |
 | `joint_product_eval_val.csv` | `evaluate_product.py` on the joint model, per source |
 | `joint_region_eval_val.csv` | Region-level evaluation of the joint model per source and repair family: the lowest confidence reaching 0.80 region precision and the region recall there |
+| `damage_v1_eval.csv` | Damage model v1: YOLO26s-seg, 9 classes, VehiDE (capture-session split) + Humans in the Loop, 60 epochs, MuSGD lr 0.01, 640 px, 5.1 h on one Tesla T4. Mask AP50 per source on val and test |
+| `damage_v1_region_eval_val.csv` | Region-level evaluation of damage model v1 per source and repair family |
 | `hitl_only_val.csv` | YOLO26s-seg trained on Humans in the Loop alone (649 images), 100 epochs, AdamW (auto), at 640 px (batch 16) and 1024 px (batch 8) |
 | `hitl_only_region_eval_val.csv` | Region-level evaluation of the two Humans in the Loop models: per repair family, the lowest confidence reaching 0.80 region precision and the region recall there |
 
@@ -118,3 +120,22 @@ The new split differs from the one all results above were measured on, so the ne
 Trained on the new VehiDE split (3,236 capture sessions, largest 120 images; 19 copies removed) plus Humans in the Loop, 40 epochs instead of 60 to save time. Region-level recall at 0.80 precision on the VehiDE val split dropped against the joint model: lamp 0.12 (was 0.69), panel 0.31 (0.50), paint 0.22 (0.32), structural 0.56 (0.68); glass held at 0.92.
 
 The cause is not the epoch count alone. With `optimizer="auto"`, Ultralytics picks MuSGD (lr 0.01) when training runs more than 10,000 iterations (counted per nominal batch of 64) and AdamW with a small fitted learning rate otherwise. 60 epochs gave 10,800 iterations and MuSGD; 40 epochs gave 7,200 and AdamW (lr 0.00077). Two things changed at once, so this run is discarded. Training scripts now set the optimizer explicitly: `optimizer="MuSGD", lr0=0.01, momentum=0.9, warmup_bias_lr=0.0`, which is what `auto` chose for the earlier runs.
+
+## Damage model v1
+
+Same training settings as the joint model (MuSGD, lr 0.01, 60 epochs), on the capture-session split.
+
+| Mask AP50, VehiDE | Joint model, old split (val) | v1, session split (val) | v1, session split (test) |
+| --- | --- | --- | --- |
+| all | 0.483 | 0.427 | 0.418 |
+| scratch | 0.286 | 0.250 | 0.257 |
+| dent | 0.278 | 0.181 | 0.224 |
+| tear | 0.312 | 0.270 | 0.274 |
+| puncture | 0.535 | 0.431 | 0.455 |
+| missing part | 0.690 | 0.597 | 0.647 |
+| glass broken | 0.782 | 0.809 | 0.729 |
+| lamp broken | 0.496 | 0.448 | 0.337 |
+
+With the same settings, the score on VehiDE fell from 0.483 to 0.427, and val and test now agree (0.427 and 0.418). The likely cause is that the old split kept several photos of one car, taken seconds apart, on both sides of the train/val line, which inflated the old numbers; `check_split_leakage.py` measures how many old val images had such a sibling in train. The published 51.2 for YOLO11-l used VehiDE's original split, which leaks more.
+
+Region level at 0.80 precision on VehiDE val: glass 0.91, any damage 0.74, structural 0.54, lamp 0.39, panel 0.27, paint 0.27. These are the thresholds and recalls the app starts from.
