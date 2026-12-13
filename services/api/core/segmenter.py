@@ -10,11 +10,16 @@ side): enough for outlines and areas, which are reported as fractions.
 from __future__ import annotations
 
 import ast
+import os
 from dataclasses import dataclass
 from pathlib import Path
 
-import numpy as np
-import onnxruntime as ort
+# onnxruntime 1.32 starts usage telemetry when it is imported. Nothing about
+# our users should leave the server, so switch it off before the import.
+os.environ.setdefault("ORT_DISABLE_TELEMETRY", "1")
+
+import numpy as np  # noqa: E402
+import onnxruntime as ort  # noqa: E402
 
 from core.resize import resize_bilinear
 
@@ -78,9 +83,7 @@ def nms(boxes: np.ndarray, scores: np.ndarray, iou_threshold: float) -> list[int
 
 class Segmenter:
     def __init__(self, model_path: str | Path, threads: int = 2):
-        # Recent onnxruntime builds send usage telemetry; photos stay out of it,
-        # but nothing about our users should leave the server.
-        ort.disable_telemetry_events()
+        ort.disable_telemetry_events()  # in case it was imported elsewhere first
         options = ort.SessionOptions()
         options.intra_op_num_threads = threads
         self.session = ort.InferenceSession(

@@ -36,3 +36,11 @@ def test_postprocess_maps_boxes_to_the_photo_and_masks_to_the_model_view():
     assert det.mask.shape == (480, 640)
     ys, xs = np.nonzero(det.mask)
     assert (xs.min(), xs.max(), ys.min(), ys.max()) == (220, 419, 190, 289)
+
+
+def test_onnxruntime_telemetry_is_off():
+    import os
+
+    import core.segmenter  # noqa: F401
+
+    assert os.environ["ORT_DISABLE_TELEMETRY"] == "1"
