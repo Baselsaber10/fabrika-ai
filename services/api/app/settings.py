@@ -30,6 +30,8 @@ class Settings:
         ]
     )
     threads: int = field(default_factory=lambda: int(os.getenv("FABRIKA_THREADS", "2")))
+    # Shared secret the frontend server sends in X-API-Key; empty disables the check
+    api_key: str = field(default_factory=lambda: os.getenv("FABRIKA_API_KEY", ""))
     # Interactive API docs at /docs; set FABRIKA_DOCS=false in production
     enable_docs: bool = field(
         default_factory=lambda: os.getenv("FABRIKA_DOCS", "true").lower() == "true"

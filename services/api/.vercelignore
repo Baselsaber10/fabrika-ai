@@ -1,0 +1,8 @@
+tests/
+deploy/
+.pytest_cache/
+**/__pycache__/
+*.egg-info/
+build/
+.env
+.env.*

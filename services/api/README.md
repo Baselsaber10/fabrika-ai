@@ -13,31 +13,37 @@ never leaves the decoder.
 
 ## Layout
 
-- `core/` — no web framework: photo decoding (`image_io.py`), ONNX inference matching Ultralytics' predictor (`segmenter.py`), tiers and sizes (`measure.py`), the repair rule engine (`advisor.py`)
+- `core/` — no web framework: photo decoding (`image_io.py`), ONNX inference matching Ultralytics' predictor (`segmenter.py`, with `resize.py`), tiers, sizes and outlines (`measure.py`), the repair rule engine (`advisor.py`)
 - `app/` — FastAPI routes, Pydantic schemas (unknown fields rejected), settings from the environment
 - `config/` — data the code reads: thresholds per repair family from the v1 evaluation, parts, prices (empty until collected from panel beaters)
 
 ## Run locally
 
 ```bash
-pip install -e ".[dev]"
+pip install -r requirements.lock pytest httpx && pip install --no-deps -e .
 pytest
 FABRIKA_MODEL_PATH=path/to/damage-v1.onnx uvicorn app.server:app --reload
 ```
 
-Settings: `FABRIKA_MODEL_PATH`, `FABRIKA_MAX_UPLOAD_MB` (10), `FABRIKA_ALLOWED_ORIGINS` (comma-separated), `FABRIKA_THREADS` (2).
+Settings: `FABRIKA_MODEL_PATH`, `FABRIKA_API_KEY`, `FABRIKA_MAX_UPLOAD_MB` (10), `FABRIKA_ALLOWED_ORIGINS` (comma-separated), `FABRIKA_THREADS` (2), `FABRIKA_DOCS` (true).
 
 ## Deployment
 
-CI builds the container (`Dockerfile`, Python 3.11, versions pinned in `requirements.lock`) and, after the lint, test and image jobs pass on `main`, uploads `services/api` to a private Hugging Face Space with `deploy/push_to_space.py`. The Space builds the image itself and fetches the model from a private model repo, using a read token passed as a Docker build secret, so the token never ends up in an image layer. The container runs as user 1000, with `/docs` off.
+The API runs as a Python Vercel Function (Hobby plan, region `fra1`, 1 vCPU, 2 GB). Hugging Face Docker Spaces now require a paid plan, and Render's free tier (0.1 CPU, a minute to wake) is too slow for a driver standing in the street.
 
-GitHub settings: secret `HF_TOKEN` (fine-grained, write access to the Space only) and variable `HF_SPACE_ID` (`owner/name`). Space settings: secret `HF_TOKEN` (fine-grained, read access to the model repo only).
+CI deploys after the lint, test and image jobs pass on `main`: it downloads the model from a private Hugging Face model repo, checks its SHA-256 (`deploy/fetch_model.py`), then runs `vercel build` and `vercel deploy --prebuilt`, and finally calls `/v1/health`. The model never enters git. The bundle is about 231 MB, under the standard 250 MB function limit, so nothing is installed on the first request; OpenCV was replaced by a NumPy resize that matches it (`core/resize.py`) and `contourpy` for outlines, which saved over 150 MB.
+
+Every route except `/v1/health` requires the `X-API-Key` header (`FABRIKA_API_KEY`), which only the frontend server holds. Photos sent to a Vercel Function must be under 4.5 MB, so the frontend downscales them first.
+
+GitHub settings: secrets `VERCEL_TOKEN` and `HF_TOKEN` (fine-grained, read access to the model repo only); variables `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` and `API_URL`.
+
+The `Dockerfile` (Python 3.12, `requirements.lock` exported from `uv.lock`) is built by CI on every push, so the same API can move to any container host.
 
 ## Model
 
 The service loads `damage-v1.onnx` (YOLO26s-seg, 9 classes, 41.8 MB, SHA-256 in `config/damage_model.yaml`) and refuses any other file, because the thresholds in that config were tuned for this model. The file is not in git; it is published separately with its model card.
 
-Its ONNX output matches Ultralytics' own predictor on the same file: identical classes and scores, mask IoU 0.90 to 0.97.
+Its ONNX output matches Ultralytics' own predictor on the same file: the same detections and classes, confidences within 0.013, mask IoU 0.91 to 0.99 (checked on the damage model and on the COCO model).
 
 | CPU threads | Time per photo (810 x 1080) |
 | --- | --- |

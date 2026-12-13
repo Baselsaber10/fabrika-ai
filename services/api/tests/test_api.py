@@ -123,3 +123,19 @@ def test_docs_can_be_turned_off():
     c = TestClient(create_app(Settings(enable_docs=False), segment=fake_segment))
     assert c.get("/docs").status_code == 404
     assert c.get("/openapi.json").status_code == 404
+
+
+def test_api_key_guards_everything_but_health():
+    from fastapi.testclient import TestClient
+
+    from app.main import create_app
+    from app.settings import Settings
+    from tests.conftest import fake_segment
+
+    c = TestClient(create_app(Settings(api_key="s3cret"), segment=fake_segment))
+    assert c.get("/v1/health").status_code == 200
+    assert c.get("/v1/parts").status_code == 401
+    assert c.get("/v1/parts", headers={"X-API-Key": "wrong"}).status_code == 401
+    assert c.get("/v1/parts", headers={"X-API-Key": "s3cret"}).status_code == 200
+    r = c.post("/v1/analyze", files={"image": ("car.jpg", photo_bytes(), "image/jpeg")})
+    assert r.status_code == 401 and "X-Request-ID" in r.headers

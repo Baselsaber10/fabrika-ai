@@ -7,6 +7,7 @@ Nothing is written to disk or logged except counts and timings.
 from __future__ import annotations
 
 import hashlib
+import hmac
 import logging
 import time
 import uuid
@@ -79,11 +80,21 @@ def create_app(
         redoc_url=None,
     )
 
+    protected = ("/v1/analyze", "/v1/advise", "/v1/parts")
+
     @app.middleware("http")
     async def request_id_and_headers(request: Request, call_next):
         request.state.request_id = uuid.uuid4().hex[:12]
         try:
-            response = await call_next(request)
+            sent = request.headers.get("x-api-key", "")
+            if (
+                settings.api_key
+                and request.url.path.startswith(protected)
+                and not hmac.compare_digest(sent.encode(), settings.api_key.encode())
+            ):
+                response = error(401, "unauthorized", "Missing or wrong API key.")
+            else:
+                response = await call_next(request)
         except (
             Exception
         ):  # logged here with the reference; the user sees only the reference

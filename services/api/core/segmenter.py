@@ -2,8 +2,9 @@
 
 Pre- and post-processing follow Ultralytics' predictor for a model exported
 without NMS: letterbox to the model size, class-aware NMS, mask prototypes
-combined with per-detection coefficients, cropped to the box and scaled back
-to the original photo.
+combined with per-detection coefficients and cropped to the box. Masks are
+returned at the resolution the model saw the photo (at most 640 px on the long
+side): enough for outlines and areas, which are reported as fractions.
 """
 
 from __future__ import annotations
@@ -12,9 +13,10 @@ import ast
 from dataclasses import dataclass
 from pathlib import Path
 
-import cv2
 import numpy as np
 import onnxruntime as ort
+
+from core.resize import resize_bilinear
 
 PAD_VALUE = 114
 MAX_WH = 7680  # box offset per class, so NMS never compares two classes
@@ -26,7 +28,7 @@ class Detection:
     class_name: str
     confidence: float
     box: tuple[float, float, float, float]  # x1, y1, x2, y2 in photo pixels
-    mask: np.ndarray  # bool, photo height x width
+    mask: np.ndarray  # bool, the photo scaled to the model input (same aspect ratio)
 
 
 @dataclass
@@ -42,11 +44,11 @@ def letterbox(rgb: np.ndarray, size: int) -> Letterbox:
     r = min(size / h, size / w)
     new_w, new_h = round(w * r), round(h * r)
     dw, dh = (size - new_w) / 2, (size - new_h) / 2
-    resized = cv2.resize(rgb, (new_w, new_h), interpolation=cv2.INTER_LINEAR)
+    resized = resize_bilinear(rgb, new_w, new_h)
     top, bottom = round(dh - 0.1), round(dh + 0.1)
     left, right = round(dw - 0.1), round(dw + 0.1)
-    padded = cv2.copyMakeBorder(
-        resized, top, bottom, left, right, cv2.BORDER_CONSTANT, value=(PAD_VALUE,) * 3
+    padded = np.pad(
+        resized, ((top, bottom), (left, right), (0, 0)), constant_values=PAD_VALUE
     )
     return Letterbox(padded, r, left, top)
 
@@ -137,7 +139,7 @@ class Segmenter:
         unpad_w, unpad_h = round(w * lb.ratio), round(h * lb.ratio)
         detections = []
         for logit, box, cls, score in zip(logits, boxes, class_ids, scores):
-            up = cv2.resize(logit, (size, size), interpolation=cv2.INTER_LINEAR)
+            up = resize_bilinear(logit, size, size)
             x1, y1, x2, y2 = box
             crop = np.zeros_like(up, dtype=bool)
             crop[
@@ -145,8 +147,7 @@ class Segmenter:
                 max(int(x1), 0) : max(int(np.ceil(x2)), 0),
             ] = True
             up = np.where(crop, up, -1.0)
-            up = up[lb.pad_y : lb.pad_y + unpad_h, lb.pad_x : lb.pad_x + unpad_w]
-            mask = cv2.resize(up, (w, h), interpolation=cv2.INTER_LINEAR) > 0
+            mask = up[lb.pad_y : lb.pad_y + unpad_h, lb.pad_x : lb.pad_x + unpad_w] > 0
             photo_box = (
                 float(np.clip((x1 - lb.pad_x) / lb.ratio, 0, w)),
                 float(np.clip((y1 - lb.pad_y) / lb.ratio, 0, h)),

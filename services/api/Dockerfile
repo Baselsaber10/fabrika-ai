@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # Fabrika AI API. Built by Hugging Face Spaces (Docker SDK) and by CI.
-FROM python:3.11-slim
+FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \

@@ -5,9 +5,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-import cv2
 import numpy as np
 import yaml
+from contourpy import LineType, contour_generator
 
 from core.segmenter import Detection
 
@@ -65,20 +65,56 @@ def size_level(area_fraction: float, cfg: DamageConfig) -> str:
     return "large"
 
 
-def mask_polygons(mask: np.ndarray, min_area_px: int = 16) -> list[list[list[float]]]:
+def simplify(points: np.ndarray, tolerance: float) -> np.ndarray:
+    """Ramer-Douglas-Peucker: drop points closer than tolerance to the outline."""
+    if len(points) < 3:
+        return points
+    start, end = points[0], points[-1]
+    seg = end - start
+    norm = np.hypot(*seg)
+    if norm == 0:
+        dist = np.hypot(*(points - start).T)
+    else:
+        dist = (
+            np.abs(
+                seg[0] * (points[:, 1] - start[1]) - seg[1] * (points[:, 0] - start[0])
+            )
+            / norm
+        )
+    i = int(np.argmax(dist))
+    if dist[i] <= tolerance:
+        return np.array([start, end])
+    left = simplify(points[: i + 1], tolerance)
+    return np.vstack([left[:-1], simplify(points[i:], tolerance)])
+
+
+def polygon_area(points: np.ndarray) -> float:
+    x, y = points[:, 0], points[:, 1]
+    return 0.5 * abs(float(np.dot(x, np.roll(y, 1)) - np.dot(y, np.roll(x, 1))))
+
+
+def mask_polygons(mask: np.ndarray, min_area_px: float = 16) -> list[list[list[float]]]:
+    """Outlines of the mask as normalized [x, y] polygons (holes included)."""
     h, w = mask.shape
-    contours, _ = cv2.findContours(
-        mask.astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE
-    )
+    padded = np.pad(mask.astype(np.float32), 1)  # closes outlines at the border
+    lines = contour_generator(z=padded, line_type=LineType.Separate).lines(0.5)
     polygons = []
-    for contour in contours:
-        if cv2.contourArea(contour) < min_area_px:
+    for line in lines:
+        points = line - 1.0  # undo the padding; points are (x, y) in pixels
+        if len(points) < 4 or polygon_area(points) < min_area_px:
             continue
-        approx = cv2.approxPolyDP(contour, 0.002 * cv2.arcLength(contour, True), True)
-        if len(approx) < 3:
+        perimeter = float(np.sum(np.hypot(*np.diff(points, axis=0).T)))
+        ring = simplify(points[:-1], max(0.5, 0.002 * perimeter))
+        if len(ring) < 3:
             continue
         polygons.append(
-            [[round(float(x) / w, 4), round(float(y) / h, 4)] for x, y in approx[:, 0]]
+            [
+                [
+                    round(float(np.clip(x, 0, w)) / w, 4),
+                    round(float(np.clip(y, 0, h)) / h, 4),
+                ]
+                for x, y in ring
+            ]
         )
     return polygons
 

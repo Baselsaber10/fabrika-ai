@@ -14,7 +14,7 @@ def test_nms_drops_overlapping_lower_scores():
     assert nms(boxes, np.array([0.9, 0.8, 0.7]), 0.5) == [0, 2]
 
 
-def test_postprocess_maps_masks_and_boxes_back_to_the_photo():
+def test_postprocess_maps_boxes_to_the_photo_and_masks_to_the_model_view():
     seg = Segmenter.__new__(Segmenter)  # no ONNX session needed
     seg.names = {0: "dent", 1: "scratch"}
     seg.size = 640
@@ -32,6 +32,7 @@ def test_postprocess_maps_masks_and_boxes_back_to_the_photo():
     assert det.class_name == "dent" and det.confidence == np.float32(0.9)
     x1, y1, x2, y2 = det.box
     assert (round(x1), round(y1), round(x2), round(y2)) == (275, 238, 525, 362)
+    # The mask covers the photo at model scale: 640 x 480 for an 800 x 600 photo.
+    assert det.mask.shape == (480, 640)
     ys, xs = np.nonzero(det.mask)
-    assert abs(xs.min() - 275) <= 2 and abs(xs.max() - 525) <= 2
-    assert abs(ys.min() - 238) <= 2 and abs(ys.max() - 362) <= 2
+    assert (xs.min(), xs.max(), ys.min(), ys.max()) == (220, 419, 190, 289)

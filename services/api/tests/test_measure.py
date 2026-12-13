@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 from core.measure import DamageConfig, mask_polygons, size_level, tier_of, to_damages
 from tests.conftest import fake_segment
@@ -30,7 +31,22 @@ def test_polygons_are_normalized_outlines():
     mask[10:50, 20:120] = True
     (poly,) = mask_polygons(mask)
     xs, ys = [p[0] for p in poly], [p[1] for p in poly]
-    assert min(xs) == 0.1 and max(xs) == 0.595 and min(ys) == 0.1 and max(ys) == 0.49
+    # Within half a pixel (0.005 of the width or height) of the filled rectangle.
+    assert min(xs) == pytest.approx(0.1, abs=0.005) and max(xs) == pytest.approx(
+        0.6, abs=0.005
+    )
+    assert min(ys) == pytest.approx(0.1, abs=0.006) and max(ys) == pytest.approx(
+        0.5, abs=0.006
+    )
+
+
+def test_mask_touching_the_border_gives_one_closed_outline():
+    mask = np.zeros((50, 50), bool)
+    mask[:, :10] = True  # left edge, full height
+    (poly,) = mask_polygons(mask)
+    xs, ys = [p[0] for p in poly], [p[1] for p in poly]
+    assert min(xs) == 0.0 and min(ys) == 0.0 and max(ys) == pytest.approx(1.0, abs=0.02)
+    assert max(xs) == pytest.approx(0.2, abs=0.02)
 
 
 def test_to_damages_drops_weak_detections_and_measures_the_rest():

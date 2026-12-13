@@ -1,6 +1,6 @@
 # ADR 0002 — Next.js frontend and FastAPI backend instead of a single Streamlit app
 
-- **Status:** Accepted
+- **Status:** Accepted; hosting superseded by [ADR 0006](0006-api-on-vercel.md)
 - **Date:** 2026-12-10
 
 ## Context
