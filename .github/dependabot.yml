@@ -15,6 +15,11 @@ updates:
     directory: /services/api
     schedule:
       interval: weekly
+    # The image must run the same Python as the Vercel function (3.12, see
+    # .python-version); move both together by hand.
+    ignore:
+      - dependency-name: python
+        update-types: [version-update:semver-major, version-update:semver-minor]
 
   - package-ecosystem: github-actions
     directory: /
