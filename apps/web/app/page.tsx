@@ -10,8 +10,11 @@ export default function Welcome() {
   const w = t.welcome;
   return (
     <main className={styles.page}>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img className={styles.bg} src="/img/bg-login.jpg" alt="" />
+      <picture>
+        <source media="(min-width: 900px)" srcSet="/img/bg-login-wide.jpg" />
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img className={styles.bg} src="/img/bg-login.jpg" alt="" />
+      </picture>
       <div className={styles.shade} aria-hidden="true" />
       <TopBar logo glass />
 

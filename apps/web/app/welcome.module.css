@@ -21,3 +21,16 @@
 .g { width: 22px; height: 22px; border-radius: 50%; background: #f2f4f7; color: #0f1115; display: flex; align-items: center; justify-content: center; font-size: 13px; direction: ltr; }
 [data-theme="light"] .g { background: #11141a; color: #fff; }
 .note { margin: 14px 0 0; text-align: center; font-size: 12px; line-height: 1.6; color: var(--sheet-muted); }
+
+/* Large screens: the photo fills one half, the words sit on the other. */
+@media (min-width: 900px) {
+  .page { max-width: none; }
+  .bg { inset: 0 auto 0 0; width: 56%; object-position: 50% 45%; }
+  [dir="ltr"] .bg { inset: 0 0 0 auto; }
+  .shade { inset: 0 auto 0 0; width: 56%; background: linear-gradient(to left, #050608 0%, rgba(5, 6, 8, 0) 45%), linear-gradient(180deg, rgba(5, 6, 8, 0.5) 0%, rgba(5, 6, 8, 0) 25%, rgba(5, 6, 8, 0) 70%, #050608 100%); }
+  [dir="ltr"] .shade { inset: 0 0 0 auto; background: linear-gradient(to right, #050608 0%, rgba(5, 6, 8, 0) 45%), linear-gradient(180deg, rgba(5, 6, 8, 0.5) 0%, rgba(5, 6, 8, 0) 25%, rgba(5, 6, 8, 0) 70%, #050608 100%); }
+  .sheet { margin-block: auto; width: min(44%, 560px); padding: 0 0 40px; margin-inline-start: max(64px, 6vw); }
+  [data-theme="light"] .sheet { padding: 36px; border-radius: 28px; }
+  .h1 { font-size: clamp(44px, 4.2vw, 60px); line-height: 1.12; letter-spacing: -1.2px; }
+  .lead { font-size: 18px; margin-bottom: 28px; }
+}

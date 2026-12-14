@@ -95,3 +95,10 @@ h1 { margin: 0; font-size: 28px; line-height: 1.2; font-weight: 700; letter-spac
 .spinner { width: 36px; height: 36px; border-radius: 50%; border: 3px solid var(--line); border-top-color: var(--accent); animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Large screens: the phone-sized screens sit in a framed column on a dim garage glow. */
+@media (min-width: 900px) {
+  body { background: radial-gradient(1200px 600px at 50% 110%, rgba(255, 107, 44, 0.10), transparent 70%), #07080b; }
+  [data-theme="light"] body { background: radial-gradient(1200px 600px at 50% 110%, rgba(255, 107, 44, 0.10), transparent 70%), #e6e8ec; }
+  .screen { background: var(--bg); border-inline: 1px solid var(--line); box-shadow: 0 0 80px rgba(0, 0, 0, 0.35); }
+}
