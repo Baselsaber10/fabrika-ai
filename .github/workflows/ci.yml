@@ -181,7 +181,8 @@ jobs:
       run:
         working-directory: apps/web
     env:
-      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      # A token of its own, scoped to the web project only.
+      VERCEL_TOKEN: ${{ secrets.VERCEL_WEB_TOKEN }}
       VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
       VERCEL_PROJECT_ID: ${{ vars.VERCEL_WEB_PROJECT_ID }}
       HF_TOKEN: ${{ secrets.HF_TOKEN }}
