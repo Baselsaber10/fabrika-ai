@@ -1,0 +1,23 @@
+/* The welcome screen: the car's silhouette in the dark, the hook over it. */
+.page { position: relative; max-width: 520px; margin: 0 auto; min-height: 100dvh; overflow: hidden; background: #050608; display: flex; flex-direction: column; }
+.bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; }
+.shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(5, 6, 8, 0.55) 0%, rgba(5, 6, 8, 0) 22%, rgba(5, 6, 8, 0) 42%, rgba(5, 6, 8, 0.85) 62%, #050608 78%); }
+
+.sheet { position: relative; margin-top: auto; padding: 0 20px 26px; color: #f2f4f7; --sheet-muted: #b4bac4; --sheet-line: rgba(255, 255, 255, 0.16); --sheet-btn: rgba(255, 255, 255, 0.06); }
+[data-theme="light"] .sheet { padding-top: 22px; background: #f4f5f7; color: #11141a; border-radius: 28px 28px 0 0; --sheet-muted: #555c69; --sheet-line: #dce0e6; --sheet-btn: #ffffff; }
+
+.pill { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); font-size: 13px; color: var(--sheet-muted); }
+[data-theme="light"] .pill { background: #eef0f3; }
+.pill span { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+
+.h1 { margin: 14px 0 10px; font-size: 34px; line-height: 1.2; letter-spacing: -0.8px; }
+.h1 span { color: var(--accent-text); }
+.lead { margin: 0 0 20px; font-size: 15px; line-height: 1.7; color: var(--sheet-muted); }
+
+.divider { margin: 16px 0 10px; display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--sheet-muted); text-align: center; }
+.divider span { flex: 1; height: 1px; background: var(--sheet-line); }
+.accounts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.soonBtn { display: flex; align-items: center; justify-content: center; gap: 8px; height: 52px; border-radius: 16px; border: 1px solid var(--sheet-line); background: var(--sheet-btn); color: inherit; font-size: 15px; font-weight: 500; opacity: 0.55; cursor: not-allowed; }
+.g { width: 22px; height: 22px; border-radius: 50%; background: #f2f4f7; color: #0f1115; display: flex; align-items: center; justify-content: center; font-size: 13px; direction: ltr; }
+[data-theme="light"] .g { background: #11141a; color: #fff; }
+.note { margin: 14px 0 0; text-align: center; font-size: 12px; line-height: 1.6; color: var(--sheet-muted); }

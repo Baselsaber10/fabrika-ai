@@ -13,6 +13,19 @@ const ar = {
   cont: "كمّل",
   retry: "جرّب تاني",
 
+  welcome: {
+    pill: "فحص أضرار العربية بالذكاء الاصطناعي",
+    h1a: "عربيتك اتخبطت؟",
+    h1b: "اعرف الصح قبل الورشة.",
+    lead: "صورة واحدة تعرّفك نوع الضرر، وطريقة التصليح، والتكلفة التقريبية.",
+    start: "ابدأ الفحص",
+    save: "قريب: ادخل بحسابك علشان تحفظ تقاريرك",
+    google: "جوجل",
+    email: "الإيميل",
+    soon: "قريبًا",
+    note: "دلوقتي تقدر تفحص من غير حساب، وصورتك مش بتتحفظ عندنا.",
+  },
+
   home: {
     pill: "بعد الخبطة على طول",
     h1: "صوّر الضرر، وخد تقدير واضح في دقيقة",
@@ -195,6 +208,19 @@ const en: Dict = {
   stepOf: (n) => `Step ${n} of 4`,
   cont: "Continue",
   retry: "Try again",
+
+  welcome: {
+    pill: "AI car damage check",
+    h1a: "Car got hit?",
+    h1b: "Know the facts before the workshop.",
+    lead: "One photo tells you the damage type, the repair method and an approximate cost.",
+    start: "Start a check",
+    save: "Coming soon: sign in to keep your reports",
+    google: "Google",
+    email: "Email",
+    soon: "Soon",
+    note: "For now you can check without an account, and your photo is not stored.",
+  },
 
   home: {
     pill: "Right after the hit",

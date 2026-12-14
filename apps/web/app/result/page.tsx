@@ -45,10 +45,10 @@ export default function ResultPage() {
   if (!car || !part || !photo) {
     return (
       <main className="screen">
-        <TopBar back="/" />
+        <TopBar back="/start" />
         <div className="pad stack" style={{ marginTop: 40 }}>
           <div className="card">{t.scan.noPhoto}</div>
-          <Link className="btn btn-primary" href="/">{t.home.cta}</Link>
+          <Link className="btn btn-primary" href="/start">{t.home.cta}</Link>
         </div>
       </main>
     );
@@ -153,7 +153,7 @@ export default function ResultPage() {
         </button>
         <div className="row">
           <Link className="btn btn-small" style={{ flex: 1 }} href="/workshops">{t.result.workshops}</Link>
-          <button type="button" className="btn btn-small" style={{ flex: 1 }} onClick={() => { reset(); router.push("/"); }}>{t.result.again}</button>
+          <button type="button" className="btn btn-small" style={{ flex: 1 }} onClick={() => { reset(); router.push("/start"); }}>{t.result.again}</button>
         </div>
       </div>
     </main>

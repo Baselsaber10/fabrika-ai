@@ -8,7 +8,8 @@ whether the car keeps its factory paint ("fabrika"), an approximate cost and a r
 
 | Route | Screen |
 |---|---|
-| `/` | Home: take or pick a photo. The check starts in the background right away. |
+| `/` | Welcome: the hook over the car's silhouette, and the way in. Accounts are shown as coming soon. |
+| `/start` | Take or pick a photo. The check starts in the background right away. |
 | `/car` | Make, model, year and colour (43 makes sold in Egypt, searchable in Arabic and English). |
 | `/part` | 3D car on a turntable: spin it, tap the damaged panel, or pick from the list. |
 | `/scan` | The photo with the damages outlined; the user confirms suggestions or adds what was missed. |

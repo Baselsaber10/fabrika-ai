@@ -60,7 +60,7 @@ export default function CarPage() {
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/img/detail-lamp.jpg" alt="" />
       </div>
-      <TopBar back="/" step={2} glass />
+      <TopBar back="/start" step={2} glass />
       <div className={"pad " + styles.head}>
         <h1>{t.car.h1}</h1>
         <p className="lead">{t.car.sub}</p>

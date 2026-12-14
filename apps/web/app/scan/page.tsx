@@ -18,10 +18,10 @@ export default function ScanPage() {
   if (!photo) {
     return (
       <main className="screen">
-        <TopBar back="/" step={4} />
+        <TopBar back="/start" step={4} />
         <div className="pad stack" style={{ marginTop: 40 }}>
           <div className="card">{t.scan.noPhoto}</div>
-          <Link className="btn btn-primary" href="/">{t.home.cta}</Link>
+          <Link className="btn btn-primary" href="/start">{t.home.cta}</Link>
         </div>
       </main>
     );
